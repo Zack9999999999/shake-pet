@@ -31,6 +31,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 .row{display:flex;justify-content:space-between;gap:12px;font-size:16px;line-height:1.85}
 .pips{letter-spacing:.1em;color:#ffb35c}
 .next{color:#b9c8cc;font-size:15px;margin:4px 0 14px;line-height:1.5}
+.tip{margin:0;font-size:14px;line-height:1.6;color:#b9c8cc}.tip.on{color:#ffd9a3;border:1px solid #ffb35c;border-radius:12px;padding:10px 12px}
 .dex{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-bottom:12px;max-height:calc(88vh - 160px);margin-right:-16px;padding-right:16px;overflow:auto;overscroll-behavior:contain}
 .dex b{grid-column:1/-1;font-size:14px;color:#6b5a40;margin-top:4px}
 .dex button{background:#a9b88a;box-shadow:none;border-radius:8px;padding:0;margin:0;min-height:0;line-height:0;transform:none}
@@ -65,6 +66,7 @@ dialog h3{font-size:16px;margin:16px 0 8px}dialog textarea{font:14px monospace;w
 <div class="row"><b id="name"></b><span id="day"></span></div>
 <div class="row"><span>飽足 <span class="pips" id="hun"></span></span><span>力量 <span class="pips" id="str"></span></span></div>
 <div class="next" id="next"></div><div class="en" id="enB"><i id="enF"></i></div><button class="skip" id="bSkip" hidden>跳過教學</button>
+<p class="tip" id="tip"></p>
 <div class="small"><button id="bSound"></button><button id="bDex">圖鑑</button><button id="bRank">排行榜</button><button id="bSet">設定</button><button id="bHelp">玩法</button></div>
 </div></main>
 <dialog id="dFood"><h2>要餵什麼？</h2><button id="fRice">飯糰：飽足 +1，體重 +1</button><button id="fBar">蛋白棒：力量 +1，體重 +2</button><button class="plain" data-close>取消</button></dialog>
@@ -441,6 +443,9 @@ function ui(){const s=stage(),idle=mode==='idle'||busy(),ph=mode==='battle'?bt.p
  $('name').textContent=(S.shiny?'✦ ':'')+nick()+(S.sick?'（生病）':S.name?`（${MON[S.id][1]}）`:'');$('day').textContent=`第 ${Math.floor(S.life/1440)+1} 天　${String(hour()).padStart(2,'0')}:${String(new Date(S.v).getMinutes()).padStart(2,'0')}`;
  $('hun').textContent=pips(S.hunger);$('str').textContent=pips(S.str);$('bSound').textContent=S.sound?'音效開':'音效關';
  const nd=NEED[s]||0,en=Math.min(S.en,nd),w=10-S.sWins;$('next').textContent=S.dead?'':S.care?'時間暫停中，不會餓也不能搖':s===4?`最終型態，一起搖了 ${S.total} 下`:`進化能量 ${en} / ${nd}`+(s===3?(w>0?`，還要贏 ${w} 場`:'，勝場已達標'):'');$('enB').hidden=s===4||!!S.dead;$('enF').style.width=(nd?en/nd*100:0)+'%';
+ // 存檔提醒：還沒拿過備份碼就框起來，拿過就縮成一行
+ const kn=sb&&sb.known(),off=cloudMsg.startsWith('雲端'),tx=!sb||off?cloudMsg:kn?'進度會自動存到雲端，備份碼在「設定」裡':`進度會自動存到雲端。${s?'請':'孵出怪獸後，請'}到「設定」按「顯示雲端備份碼」，把那串碼存好。換手機或瀏覽器被清掉時，要靠它找回怪獸`;
+ if($('tip').textContent!==tx)$('tip').textContent=tx;$('tip').classList.toggle('on',!!sb&&!off&&!kn);
  const k=S.seen.join()+'/'+S.shinies.join();if(k!==dexKey){dexKey=k;$('dexH').textContent=`怪獸圖鑑 ${S.seen.filter(i=>i).length} / ${MON.length-1}${S.shinies.length?`　異色 ${S.shinies.length}`:''}`;const card=i=>{const m=MON[i];const c=document.createElement('canvas'),b=document.createElement('button'),seen=S.seen.includes(i);c.width=24;c.height=18;const shy=S.shinies.includes(i);b.setAttribute('aria-label',seen?m[1]+(shy?'，有異色':''):'未發現的怪獸，看提示');const x=c.getContext('2d');if(seen&&shy){x.fillStyle=TINT[i%5];for(const[a,y]of look(i,true).in)x.fillRect(a+4,y+1,1,1)}x.fillStyle=seen?'#1f2a1a':'#7f8e63';if(seen)SPR[m[0]].forEach((r,y)=>[...r].forEach((p,a)=>p==='#'&&x.fillRect(a+4,y+1,1,1)));else{x.fillRect(10,4,5,2);x.fillRect(13,6,2,3);x.fillRect(11,9,2,2);x.fillRect(11,13,2,2)}b.append(c);b.onclick=()=>text(seen?m[1]:'？？？',[['','幼年期','成長期','成熟期','最終型態'][m[2]],'進化條件：'+m[3],...(shy?['已經拿到異色！']:[]),...(seen&&SP[i]?[`必殺技：${SP[i][0]}。${FX[SP[i][1]][0]}，${FX[SP[i][1]][1]}`]:[])]);return b};$('dex').replaceChildren(...[1,2,3,4].flatMap(k=>{const h=document.createElement('b'),l=MON.map((m,i)=>i).filter(i=>MON[i][2]===k);h.textContent=`${['','幼年期','成長期','成熟期','最終型態'][k]} ${l.filter(i=>S.seen.includes(i)).length} / ${l.length}`;return[h,...l.map(card)]}))}}
 // ============ 液晶螢幕 48x32
 const X=$('lcd').getContext('2d'),W=48,H=32;let B;
