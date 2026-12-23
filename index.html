@@ -76,7 +76,7 @@ dialog h3{font-size:16px;margin:16px 0 8px}dialog textarea{font:14px monospace;w
 <dialog id="dSet"><h2>設定</h2>
 <h3>搖晃靈敏度</h3><div class="seg" id="seg"><button data-s="0">低</button><button data-s="1">中</button><button data-s="2">高</button></div><p id="shT"></p><button id="bMotion">開啟手機搖晃</button>
 <h3>存檔</h3><p id="cloudT"></p><button id="bOut">複製備份碼</button><button id="bLink" hidden>顯示雲端備份碼</button><label for="inp" id="inL">貼上備份碼，可以換到別台裝置繼續養</label><textarea id="inp" spellcheck="false"></textarea><div class="err" id="inE" role="alert"></div><button id="bIn">讀取</button>
-<h3>其他</h3><button class="plain" id="bReset" style="margin:0 0 12px!important">重養一顆蛋</button><button class="plain" data-close>關閉</button></dialog>
+<h3>其他</h3><button class="plain" id="bReset" style="margin:0 0 12px!important">重養一顆蛋</button><div id="past" hidden><p>之前養的怪獸，按一下就能換回來，現在這隻也會留著</p><div id="pastL"></div></div><button class="plain" data-close>關閉</button></dialog>
 <dialog id="dRank"><h2>排行榜</h2><div class="seg" id="rkSeg"><button data-k="dex">圖鑑</button><button data-k="shakes">搖晃</button><button data-k="wins">勝場</button></div>
 <p id="rkMe" aria-live="polite"></p><ol class="rk" id="rkList"></ol>
 <div id="rkIn"><label for="rkNm" id="rkL"></label><input id="rkNm" maxlength="8" autocomplete="off"><div class="err" id="rkE" role="alert"></div><button id="rkJoin"></button><button class="plain" id="rkLeave" style="margin:0 0 12px!important">退出排行榜</button></div><button class="plain" data-close>關閉</button></dialog>
@@ -164,7 +164,7 @@ const ULT={3:6,4:7,5:8,10:12,11:13};for(let i=24;i<36;i++)ULT[i]=i+12;
 const FAM={A:[11,10,5,{2:4,9:4,18:4}],B:[26,25,27,{19:28,20:29,21:30}],C:[32,31,33,{22:34,23:35}]},KIN={2:'A',9:'A',18:'A',19:'B',20:'B',21:'B',22:'C',23:'C'};
 const H1=60,NEED=[20,100,1500,4000],BASEW=[1,5,12,25,40],MAPS=[['青草小徑',100],['鏽鐵礦坑',180],['星塵之塔',260]];
 const KEY='shake-pet-v2',SHAKE_MS=5000;
-const fresh=()=>({id:0,age:0,life:0,gen:1,hunger:3,str:1,poop:0,w:5,sick:false,dose:0,dark:false,awake:0,lateT:0,late:false,th:0,ts:0,tp:0,tw:0,hz:0,pz:0,sz:0,bad:0,badAll:0,why:'',trains:0,trainAll:0,sWins:0,wins:0,fights:0,sClear:0,sBoss:false,map:0,pos:0,meet:30,loop:0,clears:0,seen:[0],dead:'',sound:true,name:'',care:false,tut:0,en:0,gift:0,evN:30,sClash:0,lt:0,lw:0,total:0,hs:0,ws:0,sens:1,touch:0,v:Date.now()});
+const fresh=()=>({id:0,age:0,life:0,gen:1,hunger:3,str:1,poop:0,w:5,sick:false,dose:0,dark:false,awake:0,lateT:0,late:false,th:0,ts:0,tp:0,tw:0,hz:0,pz:0,sz:0,bad:0,badAll:0,why:'',trains:0,trainAll:0,sWins:0,wins:0,fights:0,sClear:0,sBoss:false,map:0,pos:0,meet:30,loop:0,clears:0,seen:[0],dead:'',sound:true,name:'',care:false,tut:0,en:0,gift:0,evN:30,sClash:0,lt:0,lw:0,total:0,hs:0,ws:0,sens:1,pet:0,touch:0,v:Date.now()});
 let S=fresh();
 // 讀進來的存檔一律逐欄檢查，壞掉的欄位用預設值
 function clean(o){if(!o||typeof o!=='object'||!MON[o.id])return null;const f=fresh();for(const k in f)if(k!=='seen'&&typeof o[k]===typeof f[k]&&(typeof o[k]!=='number'||Number.isFinite(o[k])))f[k]=o[k];
@@ -194,7 +194,8 @@ function initSb(){if(!SB.url||window.claude)return;const SK=KEY+'-ses',CK=KEY+'-
  async function pull(at){if(busy)return;busy=true;cloud=null;try{take(await rpc('save_sync',{p_save:null,p_touch:at},false),at);cloud=api;cloudMsg=OK;push()}catch(e){cloudMsg=NO;setTimeout(()=>{if(!cloud)pull(at)},30000)}busy=false}
  const up=()=>rpc('save_sync',{p_save:JSON.parse(JSON.stringify(S)),p_touch:S.touch||(S.touch=Date.now())},true);
  const ready=async()=>{for(let i=0;busy&&i<40;i++)await wait(100);if(!cloud)await pull(S.touch);if(!cloud)throw new Error('offline');if(pend)adopt()};
- sb={pull,known:()=>get(CK),ready,up,rpc:(n,a)=>rpc(n,a,true),
+ const flush=async()=>{await ready();if(!ses&&!stage())return false;const t=S.touch=Math.max(Date.now(),cloudT+1);store();take(await rpc('save_sync',{p_save:JSON.parse(JSON.stringify(S)),p_touch:t},true),t);return true};
+ sb={pull,known:()=>get(CK),ready,flush,up,rpc:(n,a)=>rpc(n,a,true),
   async code(){await ready();let c=get(CK);if(!c){await up();c=await rpc('link_code',{},true);put_(CK,c)}return c},
   async link(c){const d=await rpc('link_device',{p_code:c},true),o=d&&clean(d.save);if(!o)return null;put_(CK,c);cloudT=d.touch;return o}};
  cloudMsg='正在連上雲端……';pull(boot)}
@@ -394,7 +395,7 @@ $('bHome').onclick=()=>{S.care=false;S.v=Date.now();say(nick()+'回家了！',30
 $('bSkip').onclick=()=>{S.tut=9;S.v=Date.now();hold=0;idleMsg();save();ui()};
 const segUi=()=>document.querySelectorAll('[data-s]').forEach(b=>{b.classList.toggle('on',+b.dataset.s===S.sens);b.setAttribute('aria-pressed',+b.dataset.s===S.sens)});
 document.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{S.sens=+b.dataset.s;testN=0;$('shT').textContent=motion?'搖搖看，這裡會數次數':'';segUi();save()});
-$('bSet').onclick=()=>{testN=0;$('shT').textContent=got?'搖搖看，這裡會數次數':'第一次用要先按下面的按鈕，允許動作感應';$('cloudT').textContent=cloudMsg;$('bLink').hidden=!sb;$('bOut').hidden=!!sb;$('bIn').textContent=sb?'載入雲端存檔':'讀取';$('inL').textContent=sb?'換手機或找回進度：貼上雲端備份碼':'貼上備份碼，可以換到別台裝置繼續養';$('inE').textContent='';$('inp').value='';segUi();$('dSet').showModal()};
+$('bSet').onclick=()=>{testN=0;$('shT').textContent=got?'搖搖看，這裡會數次數':'第一次用要先按下面的按鈕，允許動作感應';$('cloudT').textContent=cloudMsg;$('bLink').hidden=!sb;$('bOut').hidden=!!sb;$('bIn').textContent=sb?'載入雲端存檔':'讀取';$('inL').textContent=sb?'換手機或找回進度：貼上雲端備份碼':'貼上備份碼，可以換到別台裝置繼續養';$('inE').textContent='';$('inp').value='';segUi();$('dSet').showModal();past()};
 // ============ 排行榜
 let rkK='dex',rkN=0;const UNIT={dex:' 種',shakes:' 下',wins:' 勝'};
 async function rank(){const n=++rkN,k=rkK;document.querySelectorAll('[data-k]').forEach(b=>{b.classList.toggle('on',b.dataset.k===k);b.setAttribute('aria-pressed',b.dataset.k===k)});$('rkMe').textContent='讀取中……';$('rkList').replaceChildren();
@@ -414,13 +415,20 @@ function unpack(t){const m=t.replace(/\s/g,'').match(/^SP2\.([A-Za-z0-9+/=]+)\.(
 $('bOut').onclick=async()=>{const c=pack();$('inp').value=c;try{await navigator.clipboard.writeText(c);$('bOut').textContent='已複製，請貼到記事本保存'}catch(e){$('inp').select();$('bOut').textContent='請手動複製下面這串'}setTimeout(()=>$('bOut').textContent='複製備份碼',4000)};
 const showCode=c=>c.replace(/(.{4})(?=.)/g,'$1-');
 $('bLink').onclick=async()=>{const b=$('bLink');if(!stage()){$('inE').textContent='先把蛋孵出來，才有進度可以備份';return}b.disabled=true;b.textContent='準備中……';try{const c=showCode(await sb.code());$('inp').value=c;$('inE').textContent='拿到這串碼的人就能動你的怪獸，不要給別人';b.textContent='請存到記事本';try{await navigator.clipboard.writeText(c);b.textContent='已複製，請貼到記事本'}catch(e){$('inp').select()}}catch(e){$('inE').textContent='雲端連不上，等一下再試'}b.disabled=false;setTimeout(()=>b.textContent='顯示雲端備份碼',4000)};
+// 換回之前養的怪獸。圖鑑和累計成績取兩邊的合併，離開的這段時間不算
+let pastN=0;async function past(){const n=++pastN;$('past').hidden=true;if(!sb)return;try{if(!await sb.flush())return;const l=await sb.rpc('past_list',{});if(n!==pastN||!Array.isArray(l)||!l.length)return;
+ $('pastL').replaceChildren(...l.filter(o=>MON[o.id]).map(o=>{const b=document.createElement('button');b.className='plain';b.style.cssText='margin:0 0 12px!important';b.textContent=`換回${o.name||MON[o.id][1]}（搖過 ${o.total|0} 下）`;b.onclick=async()=>{b.disabled=true;try{await sb.flush();if(!await bring(o.at))b.textContent='換不回來，請重開設定再試'}catch(e){b.textContent='雲端連不上，等一下再試'}b.disabled=false};return b}));$('past').hidden=false}catch(e){}}
+async function bring(at){if(mode!=='idle'&&mode!=='dead')return false;const d=await sb.rpc('past_restore',{p_at:at}),o=d&&clean(d.save);if(!o)return false;const c=S;pend=null;cloudT=d.touch;S={...o,sound:c.sound,sens:c.sens,seen:[...new Set([...o.seen,...c.seen])],lt:Math.max(o.lt,c.lt),lw:Math.max(o.lw,c.lw),clears:Math.max(o.clears,c.clears),v:Date.now(),touch:Math.max(Date.now(),d.touch+1)};
+ mode='idle';hold=0;fever=0;chest=null;dexKey='';$('dSet').close();say(nick()+'回來了！',3000);store();push();ui();return true}
 let armL=-1e9;async function useCode(c){if(mode!=='idle'&&mode!=='dead')return;if(stage()&&now()-armL>6000){armL=now();$('inE').textContent='這台現在養的怪獸會被換掉，再按一次確定';return}armL=-1e9;const b=$('bIn');b.disabled=true;$('inE').textContent='讀取中……';
- try{const o=await sb.link(c);if(!o)$('inE').textContent='找不到這組雲端備份碼，請檢查有沒有打錯';else{const{sound,sens}=S;pend=null;S={...o,sound,sens};mode='idle';dexKey='';$('dSet').close();say(nick()+'回來了！',3000);store();ui()}}catch(e){$('inE').textContent='雲端連不上，等一下再試'}b.disabled=false}
+ try{const o=await sb.link(c);if(!o)$('inE').textContent='找不到這組雲端備份碼，請檢查有沒有打錯';else{const{sound,sens}=S;pend=null;S={...o,sound,sens};mode='idle';dexKey='';if(!o.id){const l=await sb.rpc('past_list',{});if(l&&l.length&&await bring(l[0].at)){b.disabled=false;return}}$('dSet').close();say(nick()+'回來了！',3000);store();ui()}}catch(e){$('inE').textContent='雲端連不上，等一下再試'}b.disabled=false}
 $('bIn').onclick=()=>{const c=$('inp').value.toUpperCase().replace(/[^A-Z0-9]/g,'');if(sb&&/^[A-HJ-NP-Z2-9]{16}$/.test(c))return useCode(c);const o=unpack($('inp').value);if(!o){$('inE').textContent=sb?'雲端備份碼是 16 個字，請檢查有沒有漏掉':'備份碼不完整或有誤，請整串重新貼上';return}if(mode!=='idle'&&mode!=='dead')return;pend=null;S=o;mode='idle';dexKey='';$('dSet').close();say(nick()+'回來了！',3000);save();ui()};
 $('bHelp').onclick=()=>text('玩法',['搖晃才會長大！在主畫面隨時可以搖，訓練、冒險和對戰也都會累積進化能量。越用力能量越多，連搖 20 下還有獎勵。放著不管不會進化。','搖著搖著會遇到驚喜：點心、寶箱、野生怪獸，還有能量三倍的狂熱時間。每搖滿 500 能量也有禮物。','每天看牠兩三次：餵食、清便便、生病就吃藥。晚上 11 點到早上 8 點睡覺，記得關燈。忙的時候可以從「狀態」送去托兒所。','對戰：攻擊剋必殺，必殺剋防禦，防禦剋攻擊。對手的動作會透露牠要出什麼，但也常有假動作。一直出同一招會被看穿。','攻擊和防禦：等游標到正中間時搖下去，威力最大。','必殺：2.5 秒內狂搖集氣，搖越多下威力越大。兩邊都放必殺會變成對撞，搖得快的那邊壓過去。每種怪獸的必殺技都有專屬效果，破解對手的防禦時會發動。','冒險：搖晃累積步數，途中會遇到野生怪獸，終點有關主。','怎麼照顧、訓練、冒險，會決定牠進化成什麼，一共 50 種。連孵蛋的時間都有關係。點圖鑑的問號可以看提示。','餓一整天，或生病一整天沒吃藥，牠會離開。下一代的蛋會繼承一點力量。']);
-const reborn=g=>{fever=0;chest=null;S={...fresh(),gen:g,lt:S.lt,lw:S.lw,seen:S.seen,sound:S.sound,clears:S.clears,sens:S.sens,tut:S.tut>=9?9:0};mode='idle';hold=0;idleMsg();save();ui()};
+const reborn=g=>{fever=0;chest=null;S={...fresh(),gen:g,pet:Date.now(),lt:S.lt,lw:S.lw,seen:S.seen,sound:S.sound,clears:S.clears,sens:S.sens,tut:S.tut>=9?9:0};mode='idle';hold=0;idleMsg();save();ui()};
 $('bEgg').onclick=()=>{if(mode==='dead')reborn(S.gen+1)};
-let arm=-1e9;$('bReset').onclick=()=>{if(now()-arm<4000){arm=-1e9;$('bReset').textContent='重養一顆蛋';if(mode==='idle'||mode==='dead'){$('dSet').close();reborn(1)}}else{arm=now();$('bReset').textContent='現在的怪獸會消失，再按一次確定';setTimeout(()=>$('bReset').textContent='重養一顆蛋',4000)}};
+let arm=-1e9;$('bReset').onclick=async()=>{const b=$('bReset');if(now()-arm<6000){arm=-1e9;b.textContent='重養一顆蛋';if(mode==='idle'||mode==='dead'){$('dSet').close();reborn(1)}return}
+ let m='會換成新的蛋，再按一次確定';if(stage()&&!S.dead){m='這隻會找不回來，再按一次確定';if(sb){b.disabled=true;b.textContent='先存好現在這隻……';try{await Promise.race([sb.flush(),wait(8000).then(()=>{throw 0})]);m='這隻存好了，再按一次換成蛋'}catch(e){m='雲端連不上，'+m}b.disabled=false}}
+ const a=arm=now();b.textContent=m;setTimeout(()=>{if(arm===a||arm<0)b.textContent='重養一顆蛋'},6000)};
 // ============ 介面
 const pic=(id,c)=>{c.width=24;c.height=18;const x=c.getContext('2d');x.fillStyle='#1f2a1a';SPR[MON[id][0]].forEach((r,y)=>[...r].forEach((p,a)=>p==='#'&&x.fillRect(a+4,y+1,1,1)));return c};
 const pips=n=>'●'.repeat(n)+'○'.repeat(4-n);let dexKey='';
