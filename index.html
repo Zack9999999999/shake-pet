@@ -189,7 +189,7 @@ function initSb(){if(!SB.url||window.claude)return;const SK=KEY+'-ses',CK=KEY+'-
  // 一定先下載比對過，才開始上傳，避免舊進度蓋掉新進度
  async function pull(at){if(busy)return;busy=true;cloud=null;try{take(await rpc('save_sync',{p_save:null,p_touch:at},false),at);cloud=api;cloudMsg=OK;push()}catch(e){cloudMsg=NO;setTimeout(()=>{if(!cloud)pull(at)},30000)}busy=false}
  sb={pull,known:()=>get(CK),
-  async code(){if(!cloud)throw new Error('offline');let c=get(CK);if(!c){await rpc('save_sync',{p_save:JSON.parse(JSON.stringify(S)),p_touch:S.touch||(S.touch=Date.now())},true);c=await rpc('link_code',{},true);put_(CK,c)}return c},
+  async code(){for(let i=0;busy&&i<40;i++)await wait(100);if(!cloud)await pull(S.touch);if(!cloud)throw new Error('offline');if(pend)adopt();let c=get(CK);if(!c){await rpc('save_sync',{p_save:JSON.parse(JSON.stringify(S)),p_touch:S.touch||(S.touch=Date.now())},true);c=await rpc('link_code',{},true);put_(CK,c)}return c},
   async link(c){const d=await rpc('link_device',{p_code:c},true),o=d&&clean(d.save);if(!o)return null;put_(CK,c);cloudT=d.touch;return o}};
  cloudMsg='正在連上雲端……';pull(boot)}
 async function initCloud(){initSb();if(!window.claude||!window.claude.use)return;try{const[db,u]=await Promise.all([window.claude.use('db'),window.claude.use('user')]);if(!db||!u)return;const id=await u.id();if(!id)return;const ref=db.doc('data/users/'+id+'/save');let first=true;
