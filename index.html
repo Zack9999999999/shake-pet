@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>搖搖怪獸機</title>
+<meta name="theme-color" content="#23323a"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="搖搖怪獸機">
+<link rel="icon" href="data:,">
+<meta name="claude:search" content="復古黑白液晶風格的電子寵物遊戲。孵蛋、餵食、訓練、關燈睡覺，養出 15 種原創怪獸。可以搖晃手機訓練、冒險走地圖，並用攻擊、防禦、必殺互剋的回合制對戰。類似電子雞和怪獸對打機。">
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%}
+body{background:#23323a;color:#f3efe2;font-family:"Microsoft JhengHei","PingFang TC","Noto Sans TC",sans-serif;display:flex;justify-content:center;padding:16px 16px 28px;touch-action:manipulation}
+main{width:100%;max-width:400px}
+.shell{background:#d9502e;border-radius:44px 44px 60px 60px;padding:16px 20px 26px;border:4px solid #8f2f18;box-shadow:inset 0 5px 0 #ee7a55,inset 0 -9px 0 #b63f22,0 12px 26px #0006;user-select:none;-webkit-user-select:none}
+h1{font-size:19px;letter-spacing:.16em;text-align:center;margin:0 0 10px;color:#fff3d6}
+.bezel{background:#2b2b2f;border-radius:16px;padding:12px}
+canvas#lcd{display:block;width:100%;aspect-ratio:3/2;border-radius:5px;image-rendering:pixelated}
+.msg{min-height:54px;display:flex;align-items:center;justify-content:center;text-align:center;font-size:16px;font-weight:700;color:#fff3d6;padding:6px 2px 4px;line-height:1.4}
+.panel{min-height:113px}
+.btns{display:grid;grid-template-columns:repeat(4,1fr);gap:9px}
+#pPick{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}
+button{font:inherit;font-weight:700;color:#2a211a;background:#ffd35c;border:0;border-radius:14px;min-height:50px;font-size:17px;padding:4px;box-shadow:0 5px 0 #b98a1c;cursor:pointer}
+button:active{transform:translateY(4px);box-shadow:0 1px 0 #b98a1c}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+#pPick button{min-height:84px;line-height:1.35}#pPick small{display:block;font-size:13px;font-weight:400}
+#shake{width:100%;min-height:72px;font-size:24px;background:#fff3d6;box-shadow:0 6px 0 #b9a679;touch-action:none}
+#bBack{width:100%;min-height:36px;margin-top:10px;background:none;box-shadow:none;color:#fff3d6;font-size:15px;text-decoration:underline}
+[hidden]{display:none!important}
+.info{padding:16px 6px 0}
+.row{display:flex;justify-content:space-between;gap:12px;font-size:16px;line-height:1.85}
+.pips{letter-spacing:.1em;color:#ffb35c}
+.next{color:#b9c8cc;font-size:15px;margin:4px 0 14px;line-height:1.5}
+.dex{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-bottom:16px}
+.dex button{background:#a9b88a;box-shadow:none;border-radius:8px;padding:0;min-height:0;line-height:0;transform:none}
+.dex canvas{width:100%;image-rendering:pixelated;display:block}
+.small{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.small button{min-height:46px;font-size:14px;background:#3b4f59;color:#f3efe2;box-shadow:none}
+.small button.on{background:#ffb35c;color:#2a211a}
+dialog{border:0;border-radius:20px;background:#fff8e8;color:#2a211a;width:min(360px,calc(100vw - 32px));padding:22px;max-height:88vh;overflow:auto}
+dialog::backdrop{background:#000a}
+dialog h2{margin:0 0 14px;font-size:20px}dialog button{width:100%;margin-bottom:12px}
+dialog label,dialog p{display:block;font-size:15px;margin:0 0 7px;line-height:1.55}
+dialog input{font:700 21px monospace;width:100%;height:50px;border:2px solid #8b7a5c;border-radius:12px;padding:0 12px;text-transform:uppercase;letter-spacing:.14em;background:#fff;color:#2a211a;margin-bottom:10px}
+.code{font:700 25px monospace;letter-spacing:.14em;user-select:all;-webkit-user-select:all}
+.go{animation:go 1s infinite alternate}@keyframes go{to{box-shadow:0 5px 0 #b98a1c,0 0 0 5px #fff}}@media(prefers-reduced-motion:reduce){.go{animation:none;box-shadow:0 5px 0 #b98a1c,0 0 0 5px #fff}}
+.big{width:100%;min-height:72px}.skip{background:none;box-shadow:none;color:#b9c8cc;min-height:44px;font-size:15px;text-decoration:underline;padding:0 0 8px}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:6px}.seg button{margin:0;background:#e4dac3;box-shadow:none;min-height:46px}.seg button.on{background:#ffd35c}
+dialog h3{font-size:16px;margin:16px 0 8px}dialog textarea{font:14px monospace;width:100%;height:76px;border:2px solid #8b7a5c;border-radius:12px;padding:8px;background:#fff;color:#2a211a;resize:none;word-break:break-all}
+#dName input{font-family:inherit;text-transform:none;letter-spacing:0}.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.err{color:#a92a12;font-size:15px;min-height:22px}.plain{background:#e4dac3;box-shadow:none;margin:8px 0 0!important}
+</style></head><body><main>
+<div class="shell">
+<h1>搖搖怪獸機</h1>
+<div class="bezel"><canvas id="lcd" width="480" height="320" role="img" aria-label="怪獸機螢幕"></canvas></div>
+<div class="msg" id="msg" aria-live="polite"></div>
+<div class="panel">
+<div class="btns" id="pMain"><button id="bFeed">餵食</button><button id="bTrain">訓練</button><button id="bWalk">冒險</button><button id="bFight">對戰</button><button id="bClean">清潔</button><button id="bCure">吃藥</button><button id="bLight">關燈</button><button id="bInfo">狀態</button></div>
+<div id="pPick" hidden><button data-m="0">攻擊<small>剋必殺</small></button><button data-m="1">防禦<small>剋攻擊</small></button><button data-m="2"><span id="spN"></span><small id="spE"></small></button></div>
+<div id="pShake" hidden><button id="shake">用力搖！</button><button id="bBack" hidden>先回家，進度會保留</button></div>
+<button id="bEgg" class="big" hidden>迎接新的蛋</button><button id="bHome" class="big" hidden>接牠回家</button>
+</div></div>
+<div class="info">
+<div class="row"><b id="name"></b><span id="day"></span></div>
+<div class="row"><span>飽足 <span class="pips" id="hun"></span></span><span>力量 <span class="pips" id="str"></span></span></div>
+<div class="next" id="next"></div><button class="skip" id="bSkip" hidden>跳過教學</button>
+<div class="dex" id="dex" aria-label="怪獸圖鑑"></div>
+<div class="small"><button id="bSound"></button><button id="bFast"></button><button id="bSet">設定</button><button id="bHelp">玩法</button></div>
+</div></main>
+<dialog id="dFood"><h2>要餵什麼？</h2><button id="fRice">飯糰：飽足 +1，體重 +1</button><button id="fBar">蛋白棒：力量 +1，體重 +2</button><button class="plain" data-close>取消</button></dialog>
+<dialog id="dFight"><h2>選擇對手</h2><button id="bWild">野生怪獸</button>
+<label for="code">輸入朋友的對戰密碼</label><input id="code" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false"><div class="err" id="err" role="alert"></div><button id="bCode">跟朋友的怪獸打</button>
+<label>你的對戰密碼</label><div class="code" id="mine"></div><button class="plain" data-close>取消</button></dialog>
+<dialog id="dName"><h2>幫牠取個名字</h2><label for="nm">最多 8 個字，之後可以在「狀態」裡改</label><input id="nm" maxlength="8" autocomplete="off"><button id="nmOk">就叫這個</button><button class="plain" id="nmNo">先不取</button></dialog>
+<dialog id="dStat"><h2 id="stH"></h2><div id="stB"></div><div class="two"><button id="stName">改名字</button><button id="stCare">送去托兒所</button></div><p>托兒所會暫停時間，忙的時候不用怕牠餓到。</p><button class="plain" data-close>關閉</button></dialog>
+<dialog id="dSet"><h2>設定</h2>
+<h3>搖晃靈敏度</h3><div class="seg" id="seg"><button data-s="0">低</button><button data-s="1">中</button><button data-s="2">高</button></div><p id="shT"></p><button id="bMotion">開啟手機搖晃</button>
+<h3>存檔</h3><p id="cloudT"></p><button id="bOut">複製備份碼</button><label for="inp">貼上備份碼，可以換到別台裝置繼續養</label><textarea id="inp" spellcheck="false"></textarea><div class="err" id="inE" role="alert"></div><button id="bIn">讀取備份碼</button>
+<h3>其他</h3><button class="plain" id="bReset" style="margin:0 0 12px!important">重養一顆蛋</button><button class="plain" data-close>關閉</button></dialog>
+<dialog id="dText"><h2 id="tH"></h2><div id="tB"></div><button class="plain" data-close>關閉</button></dialog>
+<script>
+window.addEventListener('error',function(e){var m=document.getElementById('msg');if(m)m.textContent='出錯了，請截圖給作者：'+(e.message||'')+' 第 '+(e.lineno||'?')+' 行'});
+</script>
+<script>
+'use strict';
+const $=i=>document.getElementById(i);
+// ============ 圖（左半邊，右半邊自動鏡射）
+const HALF={
+egg:'........|........|.....###|....#...|...#....|...#..##|..#...##|..#.....|.#......|.#.##...|.#.##...|.#......|..#.....|..#....#|...##...|.....###',
+pop:'........|........|........|........|........|......#.|.......#|.....###|...##...|..#.....|..#..#..|.#...#..|.#......|.#.....#|..#.....|...#####',
+horn:'........|.......#|.......#|...#..#.|..#.####|..##....|..#.....|..#..#..|..#..#..|..#.....|...#..##|....####|..##....|.#.#..#.|...#..##|..####..',
+flame:'.#......|.##.....|..##...#|..#.####|...#....|..#.....|..#.##..|..#..##.|..#.....|...#.#.#|....####|.###....|#..#.###|.#.#.#..|..##..##|.#####..',
+shield:'........|...#####|..#.....|..#.####|..#.#...|..#.#.##|..#.#.##|..#.####|...#....|.#######|#.#.....|#.#..###|#.#..#..|###..###|..#.....|.#####..',
+mud:'........|........|........|....##..|...#..#.|...#.#..|...#..#.|....#.##|...#....|..#.....|..#....#|.#..###.|.#..#.##|#....###|#.......|########',
+drake:'#..#....|##.##...|#.#.##.#|#..#.###|#..#....|#.#..#..|#.#..##.|###.....|#.##.#.#|.#..####|.#.#....|..##.###|...#.#..|..#..###|..#.#...|.####...',
+fort:'..##....|..##..##|######.#|#....###|#.##....|#.##.###|#....#.#|######.#|.#...###|##.#....|#..#.###|#..#.#.#|####.###|..#.....|..#..###|.#####..',
+swamp:'.......#|..#...##|..##.#.#|..######|..#.....|.#..##..|.#..###.|.#......|#...####|#..#.#.#|#..#....|#...#.#.|#....###|#..##...|#.#..#..|########',
+soft:'........|........|........|.....#..|....#.#.|...#..##|...#....|..#.....|..#.....|..#.###.|.#......|.#.....#|.#....#.|#.......|#..#..#.|.##.##.#',
+bird:'.....#..|....##.#|....#.##|...#....|...#.#..|#..#.#..|##.#...#|#.##..##|#..##..#|#...#...|.#..#...|..#.#.##|...##...|....#...|.....###|....##..',
+whale:'......#.|.....#.#|.......#|...#####|..#.....|.#......|#..##...|#..##...|#.......|#.....##|#..###..|#.#.....|##.#.#.#|.#......|..##....|....####',
+thunder:'#....#..|##..##.#|#.#.#.##|#.###...|#..#....|#..#.##.|#..#..#.|#..##..#|#.#.#.##|#..#.#.#|.#.#..#.|.##.#..#|..#.#.##|....#...|...##.##|..#.#.#.',
+kingwhale:'...#..#.|...##.##|...#####|..#.....|.#..#...|#...##..|#...###.|#.......|#..#####|#.#.#.#.|#.##.#.#|#..#####|.#......|#.#.####|##.##...|....####',
+shadow:'.#......|.##.....|.###..##|..######|..######|..#..###|..#...##|..######|.#######|.###.#.#|#####.#.|########|##.#####|#..#####|..###.##|..##..##',
+star:'.......#|......##|#..#####|##..#...|#.#.#...|#..#..#.|#..#..#.|#...#...|.##.#..#|...#.###|.##..#..|#..##..#|.##.#.##|...#..#.|...#.#..|..####..'};
+const SPR={};for(const k in HALF)SPR[k]=HALF[k].split('|').map(r=>r+[...r].reverse().join(''));
+const ITEM={poop:'...#....|..##....|..#.#...|.#...#..|.##..#..|#..##.#.|#.....#.|.#####..',food:'..####..|.#....#.|#..##..#|#.#..#.#|#..##..#|.#....#.|..####..',pill:'..###...|.#...#..|#.....#.|#######.|#.###.#.|.#...#..|..###...',shot:'.##.|####|####|.##.',boom:'#..#..#.|.#.#.#..|..###...|####.###|..###...|.#.#.#..|#..#..#.',wall:'###|#.#|#.#|#.#|#.#|#.#|#.#|#.#|#.#|###',heart:'.##.##.|#######|#######|.#####.|..###..|...#...',z:'####|..#.|.#..|####',sick:'.###.|#.#.#|#####|.###.|.#.#.',starx:'.......#.......|......###......|......###......|.....#####.....|###############|.#############.|..###########..|...#########...|...#########...|..#####.#####..|..###.....###..|.##.........##.',house:'.......##.......|.....##..##.....|...##......##...|.##..........##.|##............##|.#............#.|.#..##....##..#.|.#..##....##..#.|.#............#.|.#....####....#.|.#....#..#....#.|.##############.',tree:'..#..|.###.|#####|..#..|..#..',rock:'.##..|####.|#####'};
+for(const k in ITEM)ITEM[k]=ITEM[k].split('|');
+// ============ 資料：[圖, 名字, 階段, 圖鑑提示]
+const MON=[['egg','怪獸蛋',0,''],['pop','噗噗',1,'從蛋裡孵出來'],['horn','角仔',2,'幼年期有訓練、沒被忽略'],['flame','炎角獸',3,'角仔限定，勤訓練又照顧得很好'],['shield','鋼盾獸',3,'有訓練，照顧得還可以'],['mud','泥巴怪',3,'常常被忽略的孩子'],['drake','天炎龍王',4,'炎角獸身經百戰之後'],['fort','要塞巨獸',4,'鋼盾獸身經百戰之後'],['swamp','泥沼大王',4,'泥巴怪身經百戰之後'],
+['soft','軟軟',2,'幼年期都在偷懶'],['bird','雷翼鳥',3,'成長期就走完一張地圖'],['whale','胖胖鯨',3,'吃得太胖了'],['thunder','雷霆神鳥',4,'雷翼鳥身經百戰之後'],['kingwhale','深海鯨皇',4,'胖胖鯨身經百戰之後'],['shadow','夜影獸',4,'隱藏：成熟期打倒星塵之塔的主人'],['star','星光聖獸',4,'隱藏：第二代以後，零失誤又贏很多場']];
+// 專屬必殺技：[名字, 效果]
+const SP={1:['泡泡噴射','heavy'],2:['全力頭槌','heavy'],9:['黏黏擁抱','drain'],3:['烈焰衝撞','burn'],4:['盾牆反擊','guard'],5:['泥漿吸收','drain'],10:['落雷俯衝','eye'],11:['翻滾重壓','heavy'],6:['天火燎原','burn'],7:['要塞砲擊','guard'],8:['沼澤吞噬','drain'],12:['雷霆萬鈞','eye'],13:['深海巨浪','heavy'],14:['無聲影縫','eye'],15:['星光守護','guard']};
+const FX={heavy:['重擊','傷害額外 +2'],burn:['灼燒','接下來兩回合，對手每回合 -1'],guard:['護盾','下次受到的傷害減半'],drain:['吸血','恢復 2 點體力'],eye:['看破','下回合一定看得出對手要出什麼']};
+const TUT=['連點螢幕上的蛋，幫牠孵化','','按「餵食」，給牠吃點東西','按「訓練」，5 秒內搖滿 15 下','按「對戰」，打一場練習賽'];
+const ULT={3:6,4:7,5:8,10:12,11:13};
+const H1=60,NEED=[5,H1,24*H1,48*H1],BASEW=[1,5,12,25,40],MAPS=[['青草小徑',100],['鏽鐵礦坑',180],['星塵之塔',260]];
+const KEY='shake-pet-v2',SHAKE_MS=5000,FAST=10;
+const fresh=()=>({id:0,age:0,life:0,gen:1,hunger:3,str:1,poop:0,w:5,sick:false,dose:0,dark:false,awake:0,lateT:0,late:false,th:0,ts:0,tp:0,tw:0,hz:0,pz:0,sz:0,bad:0,badAll:0,why:'',trains:0,trainAll:0,sWins:0,wins:0,fights:0,sClear:0,sBoss:false,map:0,pos:0,meet:30,loop:0,clears:0,seen:[0],dead:'',sound:true,fast:false,name:'',care:false,tut:0,sens:1,touch:0,v:Date.now()});
+let S=fresh();
+// 讀進來的存檔一律逐欄檢查，壞掉的欄位用預設值
+function clean(o){if(!o||typeof o!=='object'||!MON[o.id])return null;const f=fresh();for(const k in f)if(k!=='seen'&&typeof o[k]===typeof f[k]&&(typeof o[k]!=='number'||Number.isFinite(o[k])))f[k]=o[k];
+ if(Array.isArray(o.seen))f.seen=[...new Set([0,...o.seen.filter(i=>Number.isInteger(i)&&MON[i])])];for(const k of['hunger','str','poop'])f[k]=Math.min(4,Math.max(0,f[k]|0));f.map=Math.min(2,Math.max(0,f.map|0));f.sens=Math.min(2,Math.max(0,f.sens|0));f.name=f.name.slice(0,8);f.dead=f.dead.slice(0,40);f.why=f.why.slice(0,20);
+ if(!('tut'in o))f.tut=9;if(f.fast){f.fast=false;f.v=Date.now()}if(f.v>Date.now())f.v=Date.now();return f}
+try{const o=clean(JSON.parse(localStorage.getItem(KEY)));if(o)S=o;else{const p=JSON.parse(localStorage.getItem('shake-pet-v1'));if(p&&Array.isArray(p.seen))S.seen=p.seen.filter(i=>MON[i])}}catch(e){}
+const store=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const save=()=>{S.touch=Date.now();store();push()};
+// ============ 雲端存檔（只有放在 claude.ai 網址上才有）
+let cloud=null,cloudT=0,writing=false,lastW=0,pend=null,cloudMsg='進度存在這個瀏覽器裡，太久沒開可能會被清掉，記得偶爾複製備份碼';const boot=S.touch;
+async function push(now_){if(!cloud||pend||writing||!S.touch||S.touch<=cloudT||(!now_&&Date.now()-lastW<5000))return;writing=true;lastW=Date.now();const t=S.touch;try{await cloud.set({json:JSON.stringify(S),touch:t});cloudT=Math.max(cloudT,t);cloudMsg='進度會自動存到雲端，換手機也能繼續'}catch(e){cloudMsg='雲端暫時存不進去，進度先存在這個瀏覽器'}writing=false}
+function adopt(){document.querySelectorAll('dialog[open]').forEach(d=>d.close());const o=pend;pend=null;const{sound,sens}=S;S={...o,sound,sens};mode='idle';hold=0;dexKey='';store();ui()}
+async function initCloud(){if(!window.claude||!window.claude.use)return;try{const[db,u]=await Promise.all([window.claude.use('db'),window.claude.use('user')]);if(!db||!u)return;const id=await u.id();if(!id)return;const ref=db.doc('data/users/'+id+'/save');let first=true;
+ ref.onSnapshot(sn=>{if(sn.metadata&&sn.metadata.fromCache)return;const d=sn.exists?sn.data():null;if(d&&typeof d.touch==='number'){cloudT=d.touch;if(d.touch>(first?boot:S.touch))try{pend=clean(JSON.parse(d.json))}catch(e){}}first=false;cloud=ref;cloudMsg='進度會自動存到雲端，換手機也能繼續';push()},()=>{cloud=null;cloudMsg='雲端連不上，進度先存在這個瀏覽器'})}catch(e){}}
+let mode='idle',t0=0,sh=null,bt=null,ev=null,hold=0,note=[];
+const stage=()=>MON[S.id][2],now=()=>performance.now(),hour=()=>new Date(S.v).getHours(),night=()=>hour()>=23||hour()<8;
+const asleep=()=>!S.dead&&stage()>1&&S.awake<=0&&(S.dark||night()),fat=()=>S.w>=BASEW[stage()]+8;
+const say=(s,ms=0)=>{$('msg').textContent=s;hold=now()+ms};
+const nick=()=>S.name||MON[S.id][1];
+const bonus=()=>Math.min(30,(S.trainAll>>1)+(S.wins>>2)+(S.gen-1)*2);
+// ============ 音效
+let ac;function beep(...ns){if(!S.sound)return;try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume();ns.forEach(([f,d],i)=>{const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+ns.slice(0,i).reduce((a,n)=>a+n[1],0);o.type='square';o.frequency.value=f;g.gain.setValueAtTime(.05,t);g.gain.setValueAtTime(0,t+d*.85);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d)})}catch(e){}}
+const buzz=n=>{if(navigator.vibrate&&navigator.userActivation&&navigator.userActivation.hasBeenActive)navigator.vibrate(n)};
+// ============ 時間：一次 tick 是遊戲裡的一分鐘
+const miss=w=>{S.bad++;S.badAll++;S.why=w};
+function tick(){S.v+=60000;if(S.dead)return;S.life++;S.age++;if(!stage())return;
+ const h=hour(),n=night(),baby=stage()===1;if(!n&&h<20)S.dark=false;if(!n){S.late=false;S.lateT=0}if(S.awake>0)S.awake--;
+ if(asleep()){if(!S.dark&&!S.late&&++S.lateT>=60){S.late=true;miss('睡覺時沒關燈')}return}
+ if(++S.th>=(baby?20:180)){S.th=0;S.hunger=Math.max(0,S.hunger-1)}
+ if(++S.ts>=(baby?40:240)){S.ts=0;S.str=Math.max(0,S.str-1)}
+ if(++S.tp>=(baby?30:240)){S.tp=0;S.poop=Math.min(4,S.poop+1)}
+ if(++S.tw>=360){S.tw=0;S.w=Math.max(BASEW[stage()]-3,S.w-1)}
+ if(S.hunger===0){S.hz++;if(S.hz%360===60)miss('餓太久了');if(S.hz>=1440)return die('太餓了，離開去找吃的')}else S.hz=0;
+ if(S.poop>=3){S.pz++;if(S.pz===120)miss('便便沒清');if(S.pz>=360&&!S.sick)ill()}else S.pz=0;
+ if(fat()&&!S.sick&&Math.random()<1/900)ill();
+ if(S.sick){S.sz++;if(S.sz===180)miss('生病沒吃藥');if(S.sz>=1440)return die('病得太重，回到星星上休養')}
+ if(S.life>=Math.max(6*1440,10*1440-S.badAll*360))die('活了一輩子，安詳地變成星星')}
+function ill(){S.sick=true;S.sz=0;S.dose=1+(Math.random()<.5)}
+function die(w){S.dead=w}
+function target(){const s=stage();if(S.dead||s===4||S.age<NEED[s])return -1;
+ if(s===0)return 1;if(s===1)return S.trains>=1&&S.bad===0?2:9;
+ if(s===2)return fat()?11:S.sClear>=1&&S.bad<=2?10:S.id===2&&S.trains>=3&&S.bad<=1?3:S.trains>=2&&S.bad<=3?4:5;
+ if(S.sWins<10)return -1;return S.gen>=2&&S.bad===0&&S.sWins>=20?15:S.sBoss&&S.bad<=1?14:ULT[S.id]}
+function become(id){S.id=id;S.age=0;S.bad=S.trains=S.sWins=S.sClear=0;S.sBoss=false;S.w=BASEW[stage()];if(!S.seen.includes(id))S.seen.push(id)}
+function sim(n,live){for(let i=0;i<n;i++){tick();if(S.dead)return;const t=target();if(t>=0){if(live){evolve(t);return}become(t);note.push('進化成 '+MON[t][1])}}}
+function catchUp(){let n=Math.floor((Date.now()-S.v)/60000);if(n<=0)return;const b=S.badAll,far=n>30;n=Math.min(n,43200);if(S.dead){S.v=Date.now();return}note=[];sim(n,!far&&n<=5);if(S.dead)S.v=Date.now();
+ if(far&&!S.dead){if(S.badAll>b)note.push(`照顧失誤 ${S.badAll-b} 次`);say(`你離開了${span(n)}。${note.join('，')||'一切平安'}`,7000)}}
+const span=m=>m>=1440?` ${Math.floor(m/1440)} 天 ${Math.floor(m%1440/60)} 小時`:m>=60?` ${Math.floor(m/60)} 小時`:` ${m} 分鐘`;
+function second(){if(pend&&(mode==='idle'||mode==='dead'))adopt();push();if(mode==='idle'){if(S.tut<9||S.care){S.v=Date.now();if(!stage()&&target()>=0)evolve(target())}else if(S.fast)sim(FAST,true);else catchUp();if(S.dead&&mode==='idle'){mode='dead';say(nick()+S.dead,9e9);beep([392,.2],[330,.2],[262,.5])}else if(mode==='idle'&&now()>hold)idleMsg();store()}ui()}
+function idleMsg(){const s=stage(),n=nick();$('msg').textContent=S.care?n+'在托兒所玩得很開心，時間暫停中':S.tut<9?TUT[S.tut]||'':!s?'連點螢幕上的蛋，幫牠孵化':asleep()?(S.dark?n+'睡得很香':n+'睡著了，快關燈'):S.sick?'身體不舒服，快餵藥':S.hunger===0?'肚子好餓，快餵我！':S.poop>=3?'好臭，快幫我清乾淨！':fat()?'最近有點太胖了':S.str===0?'好久沒訓練，手癢了':n+'精神很好'}
+function evolve(t){mode='evolve';t0=now();ev={from:S.id,to:t};say(S.id?'咦？'+nick()+'的樣子……':'蛋裂開了！',9e9);beep([330,.12],[392,.12],[494,.12],[587,.12],[659,.12],[784,.3])}
+function evolved(){const e=ev;become(e.to);say((e.from?'進化成 ':'孵出 ')+MON[S.id][1]+'！',4000);beep([784,.1],[988,.1],[1175,.25]);mode='idle';ev=null;if(!e.from){if(S.tut===0)S.tut=1;if(!document.querySelector('dialog[open]'))askName();else if(S.tut===1)S.tut=2}save();ui()}
+// ============ 搖晃輸入
+let lastHit=0,motion=false,got=false,testN=0;const THR=[17,11,7];
+function hit(){const n=now();if(n-lastHit<90)return;
+ if(document.querySelector('dialog[open]')){if($('dSet').open){lastHit=n;testN++;$('shT').textContent=`感應到 ${testN} 下`}return}
+ if(S.care)return;
+ if(mode==='shake'){sh.n++;beep([420+Math.min(sh.n,30)*22,.05])}
+ else if(mode==='walk'){lastHit=n;return step()}
+ else if(mode==='battle'&&bt.phase==='time'){if(n-bt.t<350)return;lastHit=n;return strike(cursor())}
+ else if(mode==='idle'&&!stage()&&!S.dead){S.age+=.25;wob=n;beep([500,.05]);if(target()>=0)evolve(target());ui()}
+ else return;lastHit=n;buzz(12)}
+let wob=0;
+function onMotion(e){let a=e.acceleration,m;if((a&&a.x!=null)||(e.accelerationIncludingGravity&&e.accelerationIncludingGravity.x!=null))got=true;if(a&&a.x!=null)m=Math.hypot(a.x,a.y,a.z);else{a=e.accelerationIncludingGravity;if(!a||a.x==null)return;m=Math.abs(Math.hypot(a.x,a.y,a.z)-9.8)}if(m>THR[S.sens])hit()}
+async function askMotion(){if(motion||!window.DeviceMotionEvent)return;try{if(DeviceMotionEvent.requestPermission&&await DeviceMotionEvent.requestPermission()!=='granted')return;addEventListener('devicemotion',onMotion);motion=true}catch(e){}}
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+$('bMotion').onclick=async()=>{const T=$('shT');T.textContent='檢查中……';await askMotion();await wait(700);
+ if(!got&&window.claude&&window.claude.use)try{const p=await window.claude.use('permissions');if(p){const st=p.state?await p.state('motion'):'';if(st!=='granted'&&st!=='unavailable'){await p.request(['motion']);await askMotion();await wait(1000)}}}catch(e){}
+ T.textContent=got?'可以搖了！搖搖看，這裡會數次數':'感應不到搖晃。請用手機的 Safari 或 Chrome 直接開啟，不要從 App 裡面開。如果之前按過不允許，把這個分頁關掉再重開一次。用點的也能玩'};
+$('shake').addEventListener('pointerdown',e=>{e.preventDefault();hit()});
+$('lcd').addEventListener('click',()=>{askMotion();hit()});
+addEventListener('keydown',e=>{if(document.querySelector('dialog[open]'))return;if(e.code==='Space'&&(mode==='shake'||mode==='walk'||mode==='battle')){e.preventDefault();if(!e.repeat)hit()}else if(mode==='battle'&&bt.phase==='pick'&&'123'.includes(e.key))pick(+e.key-1)});
+// ============ 照顧
+const act=f=>()=>{if(mode!=='idle')return;if(asleep()){if(now()-wake<5000){S.awake=60;S.dark=false;miss('半夜被吵醒');wake=0;say('牠揉揉眼睛醒來了，一小時後會再睡',3000);beep([300,.1],[400,.1]);save();ui()}else{wake=now();say('牠在睡覺。再按一次會吵醒牠，算一次照顧失誤',5000)}return}f()};let wake=0;
+document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
+$('bFeed').onclick=act(()=>$('dFood').showModal());
+function tutNext(n){if(S.tut===n){S.tut=n+1;hold=Math.min(hold,now()+1800)}}
+function eat(k){$('dFood').close();if(mode!=='idle')return;if(S.sick){say('身體不舒服，吃不下',2500);return}if(k==='rice'&&S.hunger>=4){say('吃不下了啦',2000);beep([200,.15]);return}
+ mode='eat';t0=now();if(k==='rice'){S.hunger++;S.th=0;S.w++}else{S.str=Math.min(4,S.str+1);S.ts=0;S.w+=2}tutNext(2);say('嚼嚼嚼……',1800);beep([520,.08],[620,.08],[520,.08]);save();ui()}
+$('fRice').onclick=()=>eat('rice');$('fBar').onclick=()=>eat('bar');
+$('bClean').onclick=()=>{if(mode!=='idle')return;if(!S.poop){say('已經很乾淨了',2000);return}mode='clean';t0=now();say('沖水！',1500);beep([900,.06],[700,.06],[500,.06],[350,.1])};
+$('bCure').onclick=()=>{if(mode!=='idle')return;if(!S.sick){say('很健康，不用吃藥',2000);return}mode='cure';t0=now();S.dose--;if(S.dose<=0){S.sick=false;S.sz=0;say('病好了！',3000);beep([523,.1],[659,.1],[784,.2])}else{say('好一點了，還要再吃一次',3000);beep([400,.1],[450,.1])}save();ui()};
+$('bLight').onclick=()=>{if(mode!=='idle')return;if(!S.dark&&!night()&&hour()<20){say('天還亮著，晚上 8 點後才能關燈',2500);return}S.dark=!S.dark;if(S.dark)S.awake=0;hold=0;idleMsg();beep([S.dark?300:600,.08]);save();ui()};
+function startShake(done){const n=askMotion();mode='wait';return n.then(()=>{mode='shake';sh={n:0,done};t0=now();$('shake').textContent='用力搖！';say('搖手機！或連點按鈕、連按空白鍵',9e9);ui()})}
+function endShake(){const{n,done}=sh;sh=null;mode='idle';done(n);save();ui()}
+$('bTrain').onclick=act(()=>{if(S.sick){say('生病了，先吃藥休息',2500);return}startShake(n=>{S.w=Math.max(BASEW[stage()]-3,S.w-2);if(n<15){say(`只搖了 ${n} 下，要 15 下才算數`,3000);beep([240,.2])}else if(S.str>=4)say('體重變輕了。力量已滿，改天再練才有進步',4000);else{tutNext(3);S.str++;S.ts=0;S.trains++;S.trainAll++;say(`搖了 ${n} 下，訓練成功！`,3000);beep([660,.1],[880,.2])}})});
+// ============ 冒險
+function readyToFight(){if(S.sick){say('生病了，先吃藥休息',2500);return false}if(S.hunger===0){say('太餓了，走不動',2500);return false}return true}
+$('bWalk').onclick=act(()=>{if(readyToFight()){askMotion();goWalk()}});
+let stepT=0;
+function goWalk(){mode='walk';$('shake').textContent='搖晃前進';say(`${MAPS[S.map][0]}　${S.pos} / ${MAPS[S.map][1]} 步`,9e9);ui()}
+function step(){S.pos++;stepT=now();if(S.pos%10===0)store();beep([S.pos%2?260:300,.03]);buzz(8);if(S.pos%40===0)S.w=Math.max(BASEW[stage()]-3,S.w-1);const[n,len]=MAPS[S.map];say(`${n}　${S.pos} / ${len} 步`,9e9);
+ if(S.pos>=len){const b=[{id:4,str:1,p:0},{id:7,str:2,p:4},{id:14,str:4,p:12}][S.map];b.add=S.loop*8;fight(b,bossEnd,'關主 ')}
+ else if(S.pos>=S.meet&&len-S.pos>12){S.meet=S.pos+25+(Math.random()*20|0);const pool=[[2,9],[3,4,5,10,11],[3,4,10,6,7,8]][S.map];fight({id:pool[Math.random()*pool.length|0],str:Math.random()*3|0,p:Math.random()*5|0,add:S.loop*8},wildEnd,'野生的 ')}}
+function wildEnd(w){if(w)goWalk();else{S.pos=Math.max(0,S.pos-20);S.meet=S.pos+25;mode='idle';say('打輸了，退回 20 步',3500)}}
+function bossEnd(w){mode='idle';if(!w){S.pos=Math.max(0,S.pos-20);S.meet=S.pos+25;say('關主太強了，退回 20 步再挑戰',4000);return}
+ S.clears++;S.sClear++;if(S.map===2){S.sBoss=true;S.loop++}const n=MAPS[S.map][0];S.map=(S.map+1)%3;S.pos=0;S.meet=30;say(`${n}過關！下一站：${MAPS[S.map][0]}`,5000);beep([523,.1],[659,.1],[784,.1],[1047,.4])}
+$('bBack').onclick=()=>{if(mode==='walk'){mode='idle';hold=0;idleMsg();save();ui()}};
+// ============ 對戰密碼
+const chk=s=>{let c=7;for(const k of s)c=(c*31+k.charCodeAt(0))%1296;return c.toString(36).padStart(2,'0')};
+const enc=(id,str,p)=>{const s=id.toString(36)+str+p.toString(36).padStart(2,'0');return(s+chk(s)).toUpperCase()};
+function dec(v){v=v.trim().toLowerCase();if(!/^[0-9a-z]{6}$/.test(v)||chk(v.slice(0,4))!==v.slice(4))return null;const id=parseInt(v[0],36),str=+v[1],p=parseInt(v.slice(2,4),36);return MON[id]&&MON[id][2]>1&&str<=4&&p<=30?{id,str,p}:null}
+$('bFight').onclick=act(()=>{if(!readyToFight())return;if(stage()===1){askMotion();fight({id:1,str:0,p:0},w=>{mode='idle';if(S.tut===4){S.tut=9;text('教學完成！',[`${nick()}大約 1 小時後會長大，之後就能冒險，也能跟其他怪獸對戰。`,'一天看牠兩三次就好，晚上 11 點前記得關燈。','忙的時候按「狀態」，可以送牠去托兒所，時間會暫停。'])}else say(w?'練習賽贏了！':'練習賽輸了，再來一次',3000)},'練習對手 ');bt.prac=true;return}$('mine').textContent=enc(S.id,S.str,bonus());$('err').textContent='';$('code').value='';$('dFight').showModal()});
+const freeEnd=()=>{mode='idle'};
+$('bWild').onclick=()=>{askMotion();const c=MON.map((m,i)=>i).filter(i=>i<14&&MON[i][2]===stage());$('dFight').close();fight({id:c[Math.random()*c.length|0],str:Math.random()*4|0,p:Math.min(30,Math.random()*(bonus()+5)|0)},freeEnd,'野生的 ')};
+$('bCode').onclick=()=>{const f=dec($('code').value);if(!f){$('err').textContent='密碼不對，請再確認這 6 個字';return}askMotion();$('dFight').close();fight(f,freeEnd,'朋友的 ')};
+// ============ 回合制對戰：0 攻擊 剋 2 必殺 剋 1 防禦 剋 0 攻擊
+const TELL=['往前踏了一步','縮起了身體','身體開始發光'],HP=12,ACT=2000;
+const power=o=>MON[o.id][2]*12+o.str*3+o.p+(o.add||0);
+const beats=(a,b)=>(a===0&&b===2)||(a===2&&b===1)||(a===1&&b===0);
+function fight(foe,end,pre){mode='battle';const me={id:S.id,str:S.str,p:bonus()};bt={foe,end,my:S.id,me:HP,fo:HP,r:Math.min(1.5,Math.max(.65,power(me)/power(foe))),phase:'intro',t:now()};say(`${pre}${MON[foe.id][1]} 出現了！`,9e9);beep([523,.1],[523,.1],[784,.2]);ui()}
+function nextRound(){rollFoe(bt);bt.phase='pick';bt.t=now();say(bt.h<0?'對手的動作看不清楚……要出什麼？':bt.sure?`看破了！對手要${['攻擊','防禦','放必殺'][bt.fm]}`:`對手${TELL[bt.h]}……要出什麼？`,9e9);ui()}
+function rollFoe(b){b.fm=Math.random()*3|0;b.sure=!!b.eyeM;b.h=b.eyeM?b.fm:b.eyeF?-1:Math.random()<.3?b.fm:Math.random()*3|0;b.eyeM=b.eyeF=false}
+const mv=(id,m)=>m===2?SP[id][0]:['攻擊','防禦'][m];
+// 一回合的結果。M 是我方，F 是對手；專屬效果只在必殺破解防禦時發動
+function resolve(b,q){const{mm,fm,r}=b,word=q===1.5?'完美！':q===1?'':'沒抓準，',fq=.8+Math.random()*.4,A=mv(b.my,mm),F=mv(b.foe.id,fm);let a=0,d=0,s,fx='',ef='';
+ if(beats(mm,fm)){d=4*r*q;s=`${word}${A}破解了${F}`;if(mm===2)fx=SP[b.my][1]}
+ else if(beats(fm,mm)){a=5/r*fq*(q===1.5?.6:1);s=`被對手的${F}剋住了`;if(fm===2)ef=SP[b.foe.id][1]}
+ else if(mm===1)s='雙方都在防守';else{d=2*r*q;a=2/r*fq;s=`${word}${mm===2?'必殺':'攻擊'}互撞`}
+ if(fx==='heavy')d+=2;if(ef==='heavy')a+=2;a=Math.round(a);d=Math.round(d);
+ if(b.gM&&a){a=Math.ceil(a/2);b.gM=false}if(b.gF&&d){d=Math.ceil(d/2);b.gF=false}
+ if(b.bF>0){d++;b.bF--}if(b.bM>0){a++;b.bM--}b.hM=b.hF=0;
+ if(fx==='burn')b.bF=2;if(ef==='burn')b.bM=2;if(fx==='guard')b.gM=true;if(ef==='guard')b.gF=true;if(fx==='drain')b.hM=2;if(ef==='drain')b.hF=2;if(fx==='eye')b.eyeM=true;if(ef==='eye')b.eyeF=true;
+ b.a=a;b.b=d;b.win1=beats(mm,fm);return s+(d?`，對手 -${d}`:'')+(a?`，你 -${a}`:'')+(fx?`，${FX[fx][0]}！`:ef?`，對手${FX[ef][0]}！`:'')}
+function apply(b){b.me=Math.min(HP,Math.max(0,b.me-b.a)+(b.me>b.a?b.hM:0));b.fo=Math.min(HP,Math.max(0,b.fo-b.b)+(b.fo>b.b?b.hF:0))}
+function pick(m){if(mode!=='battle'||bt.phase!=='pick')return;bt.mm=m;bt.phase='time';bt.t=now();$('shake').textContent='搖！';say(`${mv(S.id,m)}！游標到正中間時搖下去`,9e9);ui()}
+document.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>pick(+b.dataset.m));
+const cursor=()=>{const x=(now()-bt.t)/1100%2;return x<1?x:2-x};
+function strike(pos){const d=Math.abs(pos-.5),q=d<.08?1.5:d<.22?1:.6;buzz(25);const s=resolve(bt,q);beep(...(bt.win1?[[700,.06],[900,.12]]:bt.a>bt.b?[[260,.08],[200,.15]]:[[400,.06],[300,.1]]));bt.phase='act';bt.t=now();bt.hit=false;say(s,9e9);ui()}
+function battleStep(){const e=now()-bt.t;if(bt.phase==='intro'&&e>1300)nextRound();else if(bt.phase==='time'&&e>4400)strike(0);
+ else if(bt.phase==='act'){if(!bt.hit&&e>700){bt.hit=true;apply(bt)}if(e>ACT){if(bt.fo<=0||bt.me<=0){bt.win=bt.fo<=0&&(bt.me>0||bt.b>=bt.a);bt.phase='end';bt.t=now();say(bt.win?'贏了！':'輸了……',9e9);beep(...(bt.win?[[784,.1],[784,.1],[784,.1],[1047,.35]]:[[392,.15],[330,.15],[262,.3]]))}else nextRound()}}
+ else if(bt.phase==='end'&&e>1700){const{win,end,prac}=bt;bt=null;if(prac){end(win);save();ui();return}S.fights++;if(win){S.wins++;S.sWins++}say(win?'贏了！':'輸了，多訓練再來',3000);end(win);if(!win&&!S.sick&&Math.random()<.2){ill();say('受傷了，快餵藥',4000)}save();ui()}}
+// ============ 其他按鈕
+$('bSound').onclick=()=>{S.sound=!S.sound;save();ui();beep([660,.08])};
+$('bFast').onclick=()=>{S.fast=!S.fast;if(!S.fast)S.v=Date.now();else if(mode==='idle')say('試玩快轉：現實 1 秒等於遊戲 10 分鐘',4000);save();ui()};
+function text(h,ps){$('tH').textContent=h;$('tB').replaceChildren(...ps.map(p=>{const e=document.createElement('p');e.textContent=p;return e}));$('dText').showModal()}
+$('bInfo').onclick=()=>{if(mode!=='idle')return;const sp=SP[S.id];$('stH').textContent=nick()+(S.name?`（${MON[S.id][1]}）`:'');$('stB').replaceChildren(...[`第 ${S.gen} 代，活了${span(S.life|0)}，體重 ${S.w} g${fat()?'（太胖）':''}`,`健康：${S.sick?'生病中':'良好'}`,sp?`必殺技：${sp[0]}。${FX[sp[1]][0]}，${FX[sp[1]][1]}`:'還在蛋裡',`這個階段：照顧失誤 ${S.bad} 次${S.bad&&S.why?`（最近是${S.why}）`:''}，訓練成功 ${S.trains} 次，贏 ${S.sWins} 場`,`總戰績 ${S.fights} 戰 ${S.wins} 勝，過關 ${S.clears} 次`,`冒險：${MAPS[S.map][0]} ${S.pos} / ${MAPS[S.map][1]} 步`].map(t=>{const e=document.createElement('p');e.textContent=t;return e}));$('stName').disabled=$('stCare').disabled=!stage()||S.tut<9;$('dStat').showModal()};
+function askName(){$('nm').value=S.name;$('dName').showModal()}
+const named=()=>{if(S.tut===1)S.tut=2;hold=0;idleMsg();save();ui()};
+$('nmOk').onclick=()=>{S.name=$('nm').value.trim().slice(0,8);$('dName').close()};$('nmNo').onclick=()=>$('dName').close();$('dName').addEventListener('close',named);
+$('nm').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing)$('nmOk').click()});
+$('stName').onclick=()=>{$('dStat').close();askName()};
+$('stCare').onclick=()=>{$('dStat').close();S.care=true;S.fast=false;S.v=Date.now();hold=0;idleMsg();beep([523,.1],[659,.15]);save();ui()};
+$('bHome').onclick=()=>{S.care=false;S.v=Date.now();say(nick()+'回家了！',3000);beep([659,.1],[784,.15]);save();ui()};
+$('bSkip').onclick=()=>{S.tut=9;S.v=Date.now();hold=0;idleMsg();save();ui()};
+const segUi=()=>document.querySelectorAll('[data-s]').forEach(b=>{b.classList.toggle('on',+b.dataset.s===S.sens);b.setAttribute('aria-pressed',+b.dataset.s===S.sens)});
+document.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{S.sens=+b.dataset.s;testN=0;$('shT').textContent=motion?'搖搖看，這裡會數次數':'';segUi();save()});
+$('bSet').onclick=()=>{testN=0;$('shT').textContent=got?'搖搖看，這裡會數次數':'第一次用要先按下面的按鈕，允許動作感應';$('cloudT').textContent=cloudMsg;$('inE').textContent='';$('inp').value='';segUi();$('dSet').showModal()};
+// 備份碼
+const pack=()=>{const f=fresh(),o={};for(const k in S)if(JSON.stringify(S[k])!==JSON.stringify(f[k])||k==='id'||k==='tut')o[k]=S[k];const b=btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(o))));return'SP2.'+b+'.'+chk(b)};
+function unpack(t){const m=t.replace(/\s/g,'').match(/^SP2\.([A-Za-z0-9+/=]+)\.([0-9a-z]{2})$/);if(!m||chk(m[1])!==m[2])return null;try{return clean(JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(m[1]),c=>c.charCodeAt(0)))))}catch(e){return null}}
+$('bOut').onclick=async()=>{const c=pack();$('inp').value=c;try{await navigator.clipboard.writeText(c);$('bOut').textContent='已複製，請貼到記事本保存'}catch(e){$('inp').select();$('bOut').textContent='請手動複製下面這串'}setTimeout(()=>$('bOut').textContent='複製備份碼',4000)};
+$('bIn').onclick=()=>{const o=unpack($('inp').value);if(!o){$('inE').textContent='備份碼不完整或有誤，請整串重新貼上';return}if(mode!=='idle'&&mode!=='dead')return;pend=null;S=o;mode='idle';dexKey='';$('dSet').close();say(nick()+'回來了！',3000);save();ui()};
+$('bHelp').onclick=()=>text('玩法',['每天看牠兩三次：餵食、清便便、生病就吃藥。晚上 11 點到早上 8 點睡覺，記得關燈。忙的時候可以從「狀態」送去托兒所。','對戰：攻擊剋必殺，必殺剋防禦，防禦剋攻擊。對手的動作會透露牠要出什麼，但也常有假動作。','選好招式後，等游標到正中間時搖下去，威力最大。每種怪獸的必殺技都有專屬效果，破解對手的防禦時會發動。','冒險：搖晃累積步數，途中會遇到野生怪獸，終點有關主。','怎麼照顧、訓練、冒險，會決定牠進化成什麼。點圖鑑的問號可以看提示。','餓一整天，或生病一整天沒吃藥，牠會離開。下一代的蛋會繼承一點力量。']);
+const reborn=g=>{S={...fresh(),gen:g,seen:S.seen,sound:S.sound,fast:S.fast,clears:S.clears,sens:S.sens,tut:S.tut>=9?9:0};mode='idle';hold=0;idleMsg();save();ui()};
+$('bEgg').onclick=()=>{if(mode==='dead')reborn(S.gen+1)};
+let arm=0;$('bReset').onclick=()=>{if(now()-arm<4000){arm=0;$('bReset').textContent='重養一顆蛋';if(mode==='idle'||mode==='dead'){$('dSet').close();reborn(1)}}else{arm=now();$('bReset').textContent='現在的怪獸會消失，再按一次確定';setTimeout(()=>$('bReset').textContent='重養一顆蛋',4000)}};
+// ============ 介面
+const pips=n=>'●'.repeat(n)+'○'.repeat(4-n);let dexKey='';
+function ui(){const s=stage(),idle=mode==='idle',ph=mode==='battle'?bt.phase:'';
+ $('pPick').hidden=ph!=='pick';$('pShake').hidden=!(mode==='shake'||mode==='walk'||ph==='time');$('bBack').hidden=mode!=='walk';$('bEgg').hidden=mode!=='dead';$('bHome').hidden=!(S.care&&idle);$('pMain').hidden=(S.care&&idle)||mode==='shake'||mode==='walk'||mode==='battle'||mode==='dead';
+ for(const b of['bFeed','bTrain','bClean','bCure','bLight'])$(b).disabled=!idle||s<1;$('bWalk').disabled=!idle||s<2;$('bFight').disabled=!idle||s<1;$('bFight').textContent=s===1?'練習賽':'對戰';if(SP[S.id]){$('spN').textContent=SP[S.id][0];$('spE').textContent='剋防禦・'+FX[SP[S.id][1]][0]}
+ const tb=idle&&{2:'bFeed',3:'bTrain',4:'bFight'}[S.tut];for(const b of['bFeed','bTrain','bFight'])$(b).classList.toggle('go',b===tb);$('bSkip').hidden=S.tut>=9||!s;$('bLight').textContent=S.dark?'開燈':'關燈';$('bSet').disabled=!(idle||mode==='dead');$('bInfo').disabled=!idle;$('bFast').disabled=S.tut<9||S.care;
+ $('name').textContent=nick()+(S.sick?'（生病）':S.name?`（${MON[S.id][1]}）`:'');$('day').textContent=`第 ${Math.floor(S.life/1440)+1} 天　${String(hour()).padStart(2,'0')}:${String(new Date(S.v).getMinutes()).padStart(2,'0')}`;
+ $('hun').textContent=pips(S.hunger);$('str').textContent=pips(S.str);$('bSound').textContent=S.sound?'音效開':'音效關';$('bFast').textContent=S.fast?'快轉中':'試玩快轉';$('bFast').classList.toggle('on',S.fast);
+ const left=Math.ceil(Math.max(0,NEED[s]-S.age)),w=10-S.sWins;$('next').textContent=S.dead?'':S.care?'時間暫停中，不會餓也不會長大':S.tut<9&&s?'教學中，時間先暫停':S.tut<9?'點大約 20 下就會孵化':s===4?'已經是最終型態，好好陪牠過完一生':s===0?`再${span(left)}孵化，點蛋可以加快`:s===3?(left?`再${span(left)}`:'時間到了')+(w>0?`，還要贏 ${w} 場才能進化`:'，勝場已達標'):`再${span(left)}進化`;
+ const k=S.seen.join();if(k!==dexKey){dexKey=k;$('dex').replaceChildren(...MON.slice(1).map((m,i)=>{const c=document.createElement('canvas'),b=document.createElement('button'),seen=S.seen.includes(i+1);c.width=24;c.height=18;b.setAttribute('aria-label',seen?m[1]:'未發現的怪獸，看提示');const x=c.getContext('2d');x.fillStyle=seen?'#1f2a1a':'#7f8e63';if(seen)SPR[m[0]].forEach((r,y)=>[...r].forEach((p,a)=>p==='#'&&x.fillRect(a+4,y+1,1,1)));else{x.fillRect(10,4,5,2);x.fillRect(13,6,2,3);x.fillRect(11,9,2,2);x.fillRect(11,13,2,2)}b.append(c);b.onclick=()=>text(seen?m[1]:'？？？',[['','幼年期','成長期','成熟期','最終型態'][m[2]],'進化條件：'+m[3],...(seen&&SP[i+1]?[`必殺技：${SP[i+1][0]}。${FX[SP[i+1][1]][0]}，${FX[SP[i+1][1]][1]}`]:[])]);return b}))}}
+// ============ 液晶螢幕 48x32
+const X=$('lcd').getContext('2d'),W=48,H=32;let B;
+const dot=(a,b)=>{if(a>=0&&a<W&&b>=0&&b<H)B[b*W+a]=1};
+const put=(sp,x,y,f)=>{x=Math.round(x);y=Math.round(y);sp.forEach((r,j)=>{for(let i=0;i<r.length;i++)if(r[f?r.length-1-i:i]==='#')dot(x+i,y+j)})};
+const bar=(x,y,w,h)=>{for(let j=y;j<y+h;j++)for(let i=x;i<x+w;i++)dot(i,j)};
+const fill=(sp,x,y)=>sp.forEach((r,j)=>{const a=r.indexOf('#'),b=r.lastIndexOf('#');if(a>=0)bar(x+a,y+j,b-a+1,1)});
+function draw(){try{frame()}finally{requestAnimationFrame(draw)}}
+function frame(){if(mode==='battle')battleStep();const t=now(),e=t-t0,me=SPR[MON[S.id][0]],stp=Math.floor(t/500);B=new Uint8Array(W*H);let inv=false;
+ if(mode==='eat'||mode==='cure'){const k=Math.floor(e/300);put(me,24,14+(k%2));if(k<5){const c=Math.max(0,k-1)*2;put((mode==='eat'?ITEM.food:ITEM.pill).map(r=>r.slice(0,8-c)),9,20)}if(e>1500){mode='idle';ui()}}
+ else if(mode==='shake'){put(me,16+(sh.n?(sh.n%2?3:-3):0),4+(t-lastHit<90?-2:0));bar(8,25,32,1);bar(8,30,32,1);bar(8,25,1,6);bar(39,25,1,6);bar(9,27,Math.min(30,sh.n),2);bar(0,0,Math.ceil(W*(1-e/SHAKE_MS)),1);if(e>SHAKE_MS)endShake()}
+ else if(mode==='walk'){const len=MAPS[S.map][1];put(me,24,11-(t-stepT<110?2:0));bar(0,27,W,1);for(let i=0;i<4;i++){const x=((i*17+S.pos*2)%68)-8;put(S.map===0?ITEM.tree:ITEM.rock,x,S.map===0?22:24)}if(S.map===2)for(let i=0;i<9;i++)dot((i*11+(S.pos>>1))%W,(i*7)%10+4);bar(2,1,44,1);const p=Math.round(43*(1-S.pos/len));bar(2+p,0,2,3);bar(1,0,1,3)}
+ else if(mode==='evolve'){const k=e/2600,a=SPR[MON[ev.from][0]],b=SPR[MON[ev.to][0]];if(k<.8)fill(Math.floor(k*k*26)%2?b:a,16,12);else{put(b,16,12);inv=k<.88}if(k>=1)evolved()}
+ else if(mode==='battle'&&bt){const f=SPR[MON[bt.foe.id][0]],q=t-bt.t,bl=Math.floor(t/70)%2;
+  if(bt.phase==='end')put(bt.win?me:f,16,12-(Math.floor(t/200)%2)*3,!bt.win);
+  else{let mx=31,fx=1,hm=false,hf=false;if(bt.phase==='act'){const{mm,fm,a,b}=bt;if(q<700){const k=q/700;if(b){if(mm===0)mx-=k*12;else put(mm===2?ITEM.boom:ITEM.shot,28-k*18,14)}if(a){if(fm===0)fx+=k*12;else put(fm===2?ITEM.boom:ITEM.shot,16+k*16,18)}if(mm===1)put(ITEM.wall,27,10);if(fm===1)put(ITEM.wall,18,10)}else if(q<1200){if(b){put(ITEM.boom,5,12);hf=bl}if(a){put(ITEM.boom,35,12);hm=bl}}}
+   else if(bt.phase==='pick'&&stp%2)fx+=1;if(!hf)put(f,fx,8,true);if(!hm)put(me,mx,8);
+   bar(1,1,Math.ceil(bt.fo/HP*20),3);bar(1,5,20,1);const w=Math.ceil(bt.me/HP*20);bar(47-w,1,w,3);bar(27,5,20,1);
+   if(bt.phase==='time'){bar(4,30,40,1);bar(21,28,6,2);bar(17,29,14,1);const c=Math.round(4+cursor()*39);bar(c,25,1,7);bar(c-1,25,3,1)}else bar(0,30,W,1)}}
+ else if(S.care&&mode==='idle'){put(ITEM.house,2,18);put(me,24+[0,2,4,6,4,2][stp%6],14-(stp%2));put(ITEM.heart,4,4+(stp%2))}
+ else if(mode==='dead')put(ITEM.starx,16,9+(stp%2));
+ else{const s=stage(),sl=asleep();let x=16,y=14;if(!s){const k=t-wob;x+=k<250?(Math.floor(k/60)%2?2:-2):0}else if(!sl){const wk=[0,2,4,6,6,4,2,0,-2,-4,-6,-6,-4,-2];x=16+(S.poop>2||S.sick?0:wk[stp%14])+(S.poop?-5:0);y=14-(S.sick?0:stp%2)}else x=S.poop?10:16;
+  if(mode==='clean'){const k=e/1100*W;for(let i=0;i<S.poop;i++)put(ITEM.poop,40-(i>>1)*9-k,i%2?14:24);for(let j=0;j<H;j++)bar(Math.round(W-k+Math.sin(j/2)*2),j,2,1);put(me,x,y);if(k>=W){S.poop=0;S.tp=0;S.pz=0;mode='idle';save();ui()}}
+  else{for(let i=0;i<S.poop;i++)put(ITEM.poop,40-(i>>1)*9,i%2?14:24);put(me,x,y);if(sl){inv=S.dark;const k=stp%4;for(let i=0;i<Math.min(3,k);i++)put(ITEM.z,x+13+i*5,11-i*4)}else if(S.sick)put(ITEM.sick,3,3);else if(s&&(S.hunger===0||S.poop>=3)&&stp%2){bar(3,3,2,5);bar(3,10,2,2)}else if(s&&S.hunger===4&&!S.poop&&stp%4===0)put(ITEM.heart,3,3)}}
+ X.fillStyle=inv?'#1f2a1a':'#a9b88a';X.fillRect(0,0,480,320);const on=inv?'#a9b88a':'#1f2a1a',off=inv?'#263222':'#a1b082';
+ for(let i=0;i<W*H;i++){X.fillStyle=B[i]?on:off;X.fillRect(i%W*10,(i/W|0)*10,9,9)}}
+addEventListener('pagehide',()=>{store();push(true)});document.addEventListener('visibilitychange',()=>{if(document.hidden){store();push(true)}else second()});
+initCloud();
+second();setInterval(second,1000);draw();
+</script></body></html>
