@@ -174,20 +174,39 @@ function idleMsg(){const s=stage(),n=nick();$('msg').textContent=S.care?n+'在�
 function evolve(t){mode='evolve';t0=now();ev={from:S.id,to:t};say(S.id?'咦？'+nick()+'的樣子……':'蛋裂開了！',9e9);beep([330,.12],[392,.12],[494,.12],[587,.12],[659,.12],[784,.3])}
 function evolved(){const e=ev;become(e.to);say((e.from?'進化成 ':'孵出 ')+MON[S.id][1]+'！',4000);beep([784,.1],[988,.1],[1175,.25]);mode='idle';ev=null;if(!e.from){if(S.tut===0)S.tut=1;if(!document.querySelector('dialog[open]'))askName();else if(S.tut===1)S.tut=2}save();ui()}
 // ============ 搖晃輸入
-let lastHit=0,motion=false,got=false,testN=0;const THR=[17,11,7];
-function hit(){const n=now();if(n-lastHit<90)return;
- if(document.querySelector('dialog[open]')){if($('dSet').open){lastHit=n;testN++;$('shT').textContent=`感應到 ${testN} 下`}return}
+let lastHit=0,motion=false,got=false,testN=0;const THR=[12,8,5.5];
+// 手感：連搖音階往上、機殼跟著晃、重搖加倍
+let combo=0,comboT=0,punch=1,side=1;const NOTE=[262,294,330,392,440,523,587,659,784,880];
+function feel(k){const n=now();combo=n-comboT<650?combo+1:1;comboT=n;wob=n;punch=k&&k.s?2:1;side=k?k.dx:-side;
+ const f=NOTE[Math.min(9,combo>>2)];if(combo%20===0)beep([f,.05],[f*1.25,.05],[f*1.5,.1]);else beep([punch>1?f*1.5:f,.045]);kick()}
+const still=window.matchMedia&&matchMedia('(prefers-reduced-motion:reduce)').matches;
+function kick(){const el=document.querySelector('.shell');if(!still&&el.animate)el.animate([{transform:`translateX(${side*punch*5}px) rotate(${side*punch*.9}deg)`},{transform:'none'}],{duration:140,easing:'ease-out'})}
+// 同一下越搖越大力：補成重搖
+function boost(){if(document.querySelector('dialog[open]')){if($('dSet').open)$('shT').textContent=`感應到 ${testN} 下，這下很用力！`;return}
+ if(now()-wob>250||punch>1)return;if(mode==='shake')sh.e++;else if((mode==='idle'&&stage()&&!S.care)||mode==='walk')gain(1);else return;punch=2;beep([NOTE[Math.min(9,combo>>2)]*1.5,.06]);kick();ui()}
+function hit(k){const n=now();if(n-lastHit<(k?60:90))return;
+ if(document.querySelector('dialog[open]')){if($('dSet').open){lastHit=n;testN++;kick();beep([k&&k.s?660:440,.05]);$('shT').textContent=`感應到 ${testN} 下${k&&k.s?'，這下很用力！':''}`}return}
  if(S.care)return;
- if(mode==='shake'){sh.n++;beep([420+Math.min(sh.n,30)*22,.05])}
- else if(mode==='walk'){lastHit=n;return step()}
- else if(mode==='battle'&&bt.phase==='time'){if(n-bt.t<350)return;lastHit=n;return strike(cursor())}
- else if(mode==='idle'&&!S.dead){if(!stage()){S.en++;wob=n;beep([500,.05])}
+ if(mode==='shake'){sh.n++;sh.e+=k&&k.s?2:1;feel(k)}
+ else if(mode==='walk'){lastHit=n;return step(k)}
+ else if(mode==='battle'&&bt.phase==='time'){if(n-bt.t<350)return;lastHit=n;return strike(cursor(k?90:0))}
+ else if(mode==='idle'&&!S.dead){if(!stage()){S.en++;feel(k)}
   else{if(n<deny)return;const no=asleep()?'牠睡著了，現在搖不動':S.sick?'生病了，先吃藥再搖':S.hunger===0?'太餓了，先餵飽再搖':'';if(no){deny=n+1500;say(no,2000);beep([200,.12]);return}
-   gain(1);wob=n;const k=stage();say(k===4?`一起搖了 ${S.total} 下`:`搖！進化能量 ${Math.min(S.en,NEED[k])} / ${NEED[k]}`,1200);beep([S.total%2?330:392,.04]);if(S.total%10===0)store();if(S.total%50===0)save()}
+   const g=stage();feel(k);gain(k&&k.s?2:1);if(combo%20===0)gain(5);say(combo>=20&&combo%20<8?`連搖 ${combo-combo%20} 下，能量 +5！`:g===4?`一起搖了 ${S.total} 下`:`${combo>4?`連搖 ${combo}！`:'搖！'}能量 ${Math.min(S.en,NEED[g])} / ${NEED[g]}`,1200);if(S.total%10===0)store();if(S.total%50===0)save()}
   if(target()>=0&&(S.tut>=9||!stage()))evolve(target());ui()}
  else return;lastHit=n;buzz(12)}
-let wob=0,deny=0,armed=true;
-function onMotion(e){let a=e.acceleration,m;if((a&&a.x!=null)||(e.accelerationIncludingGravity&&e.accelerationIncludingGravity.x!=null))got=true;if(a&&a.x!=null)m=Math.hypot(a.x,a.y,a.z);else{a=e.accelerationIncludingGravity;if(!a||a.x==null)return;m=Math.abs(Math.hypot(a.x,a.y,a.z)-9.8)}if(m<THR[S.sens]*.55)armed=true;else if(m>THR[S.sens]&&armed){armed=false;hit()}}
+let wob=0,deny=0;
+// 搖晃偵測：方向反轉就算一下，不必等動作停下來。同一下的力道衝高時補報 up（重搖）
+function detect(st,v,thr,t){const m=Math.hypot(v[0],v[1],v[2]);if(m<thr*.4)st.low=true;if(m<thr)return null;
+ const d=st.d,dot=d?v[0]*d[0]+v[1]*d[1]+v[2]*d[2]:-m,big=m>thr*2.6;
+ if(t-st.t>=70&&(dot<-.2*m||(st.low&&t-st.t>220))){st.t=t;st.low=false;st.d=[v[0]/m,v[1]/m,v[2]/m];st.s=big;return{s:big,dx:v[0]<0?-1:1}}
+ if(big&&!st.s&&dot>0&&t-st.t<160){st.s=true;return{up:true}}return null}
+const det={t:-1e9,d:null,low:true,s:false};let grav=null;
+function onMotion(e){let a=e.acceleration,v;if(a&&a.x!=null)v=[a.x,a.y,a.z];else{a=e.accelerationIncludingGravity;if(!a||a.x==null)return;const g=[a.x,a.y,a.z];if(!grav)grav=g;grav=grav.map((x,i)=>x*.92+g[i]*.08);v=g.map((x,i)=>x-grav[i])}
+ got=true;const k=detect(det,v,THR[S.sens],now());if(k){if(k.up)boost();else hit(k)}}
+// 搖的時候手指沒碰螢幕，請手機不要自動關螢幕
+let wl=null;async function awake(){if(!motion||wl||!navigator.wakeLock||document.hidden)return;try{wl=await navigator.wakeLock.request('screen');wl.addEventListener('release',()=>{wl=null})}catch(e){wl=null}}
+addEventListener('click',awake);
 async function askMotion(){if(motion||!window.DeviceMotionEvent)return;try{if(DeviceMotionEvent.requestPermission&&await DeviceMotionEvent.requestPermission()!=='granted')return;addEventListener('devicemotion',onMotion);motion=true}catch(e){}}
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 $('bMotion').onclick=async()=>{const T=$('shT');T.textContent='檢查中……';await askMotion();await wait(700);
@@ -207,15 +226,15 @@ $('fRice').onclick=()=>eat('rice');$('fBar').onclick=()=>eat('bar');
 $('bClean').onclick=()=>{if(mode!=='idle')return;if(!S.poop){say('已經很乾淨了',2000);return}mode='clean';t0=now();say('沖水！',1500);beep([900,.06],[700,.06],[500,.06],[350,.1])};
 $('bCure').onclick=()=>{if(mode!=='idle')return;if(!S.sick){say('很健康，不用吃藥',2000);return}mode='cure';t0=now();S.dose--;if(S.dose<=0){S.sick=false;S.sz=0;say('病好了！',3000);beep([523,.1],[659,.1],[784,.2])}else{say('好一點了，還要再吃一次',3000);beep([400,.1],[450,.1])}save();ui()};
 $('bLight').onclick=()=>{if(mode!=='idle')return;if(!S.dark&&!night()&&hour()<20){say('天還亮著，晚上 8 點後才能關燈',2500);return}S.dark=!S.dark;if(S.dark)S.awake=0;hold=0;idleMsg();beep([S.dark?300:600,.08]);save();ui()};
-function startShake(done){const n=askMotion();mode='wait';return n.then(()=>{mode='shake';sh={n:0,done};t0=now();$('shake').textContent='用力搖！';say('搖手機！或連點按鈕、連按空白鍵',9e9);ui()})}
-function endShake(){const{n,done}=sh;sh=null;mode='idle';gain(n);done(n);save();ui()}
+function startShake(done){const n=askMotion();mode='wait';return n.then(()=>{mode='shake';sh={n:0,e:0,done};t0=now();$('shake').textContent='用力搖！';say('搖手機！或連點按鈕、連按空白鍵',9e9);ui()})}
+function endShake(){const{n,e,done}=sh;sh=null;mode='idle';deny=now()+2000;gain(e);done(n);save();ui()}
 $('bTrain').onclick=act(()=>{if(S.sick){say('生病了，先吃藥休息',2500);return}startShake(n=>{S.w=Math.max(BASEW[stage()]-3,S.w-2);if(n<15){say(`只搖了 ${n} 下，要 15 下才算數`,3000);beep([240,.2])}else if(S.str>=4)say('體重變輕了。力量已滿，改天再練才有進步',4000);else{tutNext(3);S.str++;S.ts=0;S.trains++;S.trainAll++;say(`搖了 ${n} 下，訓練成功！`,3000);beep([660,.1],[880,.2])}})});
 // ============ 冒險
 function readyToFight(){if(S.sick){say('生病了，先吃藥休息',2500);return false}if(S.hunger===0){say('太餓了，走不動',2500);return false}return true}
 $('bWalk').onclick=act(()=>{if(readyToFight()){askMotion();goWalk()}});
 let stepT=0;
 function goWalk(){mode='walk';$('shake').textContent='搖晃前進';say(`${MAPS[S.map][0]}　${S.pos} / ${MAPS[S.map][1]} 步`,9e9);ui()}
-function step(){S.pos++;stepT=now();if(S.pos%10===0)store();beep([S.pos%2?260:300,.03]);buzz(8);gain(1);const[n,len]=MAPS[S.map];say(`${n}　${S.pos} / ${len} 步`,9e9);
+function step(k){feel(k);S.pos++;stepT=now();if(S.pos%10===0)store();buzz(8);gain(k&&k.s?2:1);const[n,len]=MAPS[S.map];say(`${n}　${S.pos} / ${len} 步`,9e9);
  if(S.pos>=len){const b=[{id:4,str:1,p:0},{id:7,str:2,p:4},{id:14,str:4,p:12}][S.map];b.add=S.loop*8;fight(b,bossEnd,'關主 ')}
  else if(S.pos>=S.meet&&len-S.pos>12){S.meet=S.pos+25+(Math.random()*20|0);const pool=[[2,9],[3,4,5,10,11],[3,4,10,6,7,8]][S.map];fight({id:pool[Math.random()*pool.length|0],str:Math.random()*3|0,p:Math.random()*5|0,add:S.loop*8},wildEnd,'野生的 ')}
  if(mode==='walk'&&S.hunger===0){mode='idle';say('走到餓了，先回家吃飯吧',3500);save();ui()}}
@@ -252,20 +271,20 @@ function resolve(b,q){const{mm,fm,r}=b,word=q===1.5?'完美！':q===1?'':'沒抓
 function apply(b){b.me=Math.min(HP,Math.max(0,b.me-b.a)+(b.me>b.a?b.hM:0));b.fo=Math.min(HP,Math.max(0,b.fo-b.b)+(b.fo>b.b?b.hF:0))}
 function pick(m){if(mode!=='battle'||bt.phase!=='pick')return;bt.mm=m;bt.phase='time';bt.t=now();$('shake').textContent='搖！';say(`${mv(S.id,m)}！游標到正中間時搖下去`,9e9);ui()}
 document.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>pick(+b.dataset.m));
-const cursor=()=>{const x=(now()-bt.t)/1100%2;return x<1?x:2-x};
-function strike(pos){if(!bt.prac)gain(5);const d=Math.abs(pos-.5),q=d<.08?1.5:d<.22?1:.6;buzz(25);const s=resolve(bt,q);beep(...(bt.win1?[[700,.06],[900,.12]]:bt.a>bt.b?[[260,.08],[200,.15]]:[[400,.06],[300,.1]]));bt.phase='act';bt.t=now();bt.hit=false;say(s,9e9);ui()}
+const cursor=(lag=0)=>{const x=Math.max(0,now()-bt.t-lag)/1200%2;return x<1?x:2-x};
+function strike(pos){if(!bt.prac)gain(5);const d=Math.abs(pos-.5),q=d<.11?1.5:d<.26?1:.6;buzz(25);const s=resolve(bt,q);beep(...(bt.win1?[[700,.06],[900,.12]]:bt.a>bt.b?[[260,.08],[200,.15]]:[[400,.06],[300,.1]]));bt.phase='act';bt.t=now();bt.hit=false;say(s,9e9);ui()}
 function battleStep(){const e=now()-bt.t;if(bt.phase==='intro'&&e>1300)nextRound();else if(bt.phase==='time'&&e>4400)strike(0);
  else if(bt.phase==='act'){if(!bt.hit&&e>700){bt.hit=true;apply(bt)}if(e>ACT){if(bt.fo<=0||bt.me<=0){bt.win=bt.fo<=0&&(bt.me>0||bt.b>=bt.a);bt.phase='end';bt.t=now();say(bt.win?'贏了！':'輸了……',9e9);beep(...(bt.win?[[784,.1],[784,.1],[784,.1],[1047,.35]]:[[392,.15],[330,.15],[262,.3]]))}else nextRound()}}
- else if(bt.phase==='end'&&e>1700){const{win,end,prac}=bt;bt=null;if(prac){end(win);save();ui();return}S.fights++;if(win){S.wins++;S.sWins++}say(win?'贏了！':'輸了，多訓練再來',3000);end(win);if(!win&&!S.sick&&Math.random()<.2){ill();say('受傷了，快餵藥',4000)}save();ui()}}
+ else if(bt.phase==='end'&&e>1700){const{win,end,prac}=bt;bt=null;deny=now()+2000;if(prac){end(win);save();ui();return}S.fights++;if(win){S.wins++;S.sWins++}say(win?'贏了！':'輸了，多訓練再來',3000);end(win);if(!win&&!S.sick&&Math.random()<.2){ill();say('受傷了，快餵藥',4000)}save();ui()}}
 // ============ 其他按鈕
 $('bSound').onclick=()=>{S.sound=!S.sound;save();ui();if(S.sound)beep([660,.1],[880,.15]);else if(ac){ac.close().catch(()=>{});ac=null;try{if(navigator.audioSession)navigator.audioSession.type='auto'}catch(e){}}};
 $('bFast').onclick=()=>{S.fast=!S.fast;if(S.fast&&mode==='idle')say(`試玩加速：搖 1 下算 ${FAST} 下`,4000);save();ui()};
 function text(h,ps){$('tH').textContent=h;$('tB').replaceChildren(...ps.map(p=>{const e=document.createElement('p');e.textContent=p;return e}));$('dText').showModal()}
 $('bInfo').onclick=()=>{if(mode!=='idle')return;const sp=SP[S.id];$('stH').textContent=nick()+(S.name?`（${MON[S.id][1]}）`:'');$('stB').replaceChildren(...[`第 ${S.gen} 代，活了${span(S.life|0)}，體重 ${S.w} g${fat()?'（太胖）':''}`,`健康：${S.sick?'生病中':'良好'}`,sp?`必殺技：${sp[0]}。${FX[sp[1]][0]}，${FX[sp[1]][1]}`:'還在蛋裡',`這個階段：照顧失誤 ${S.bad} 次${S.bad&&S.why?`（最近是${S.why}）`:''}，訓練成功 ${S.trains} 次，贏 ${S.sWins} 場`,`總戰績 ${S.fights} 戰 ${S.wins} 勝，過關 ${S.clears} 次`,`冒險：${MAPS[S.map][0]} ${S.pos} / ${MAPS[S.map][1]} 步`,`牠這輩子一起搖了 ${S.total} 下`].map(t=>{const e=document.createElement('p');e.textContent=t;return e}));$('stName').disabled=$('stCare').disabled=!stage()||S.tut<9;$('dStat').showModal()};
 function askName(){$('nm').value=S.name;$('dName').showModal()}
-const named=()=>{if(S.tut===1)S.tut=2;hold=0;idleMsg();save();ui()};
+const named=()=>{const o=$('nm'),c=o.cloneNode();c.value='';o.blur();o.replaceWith(c);if(S.tut===1)S.tut=2;hold=0;idleMsg();save();ui()};
 $('nmOk').onclick=()=>{S.name=$('nm').value.trim().slice(0,8);$('dName').close()};$('nmNo').onclick=()=>$('dName').close();$('dName').addEventListener('close',named);
-$('nm').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing)$('nmOk').click()});
+$('dName').addEventListener('keydown',e=>{if(e.target.id==='nm'&&e.key==='Enter'&&!e.isComposing)$('nmOk').click()});
 $('stName').onclick=()=>{$('dStat').close();askName()};
 $('stCare').onclick=()=>{$('dStat').close();S.care=true;S.fast=false;S.v=Date.now();hold=0;idleMsg();beep([523,.1],[659,.15]);save();ui()};
 $('bHome').onclick=()=>{S.care=false;S.v=Date.now();say(nick()+'回家了！',3000);beep([659,.1],[784,.15]);save();ui()};
@@ -278,7 +297,7 @@ const pack=()=>{const f=fresh(),o={};for(const k in S)if(JSON.stringify(S[k])!==
 function unpack(t){const m=t.replace(/\s/g,'').match(/^SP2\.([A-Za-z0-9+/=]+)\.([0-9a-z]{2})$/);if(!m||chk(m[1])!==m[2])return null;try{return clean(JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(m[1]),c=>c.charCodeAt(0)))))}catch(e){return null}}
 $('bOut').onclick=async()=>{const c=pack();$('inp').value=c;try{await navigator.clipboard.writeText(c);$('bOut').textContent='已複製，請貼到記事本保存'}catch(e){$('inp').select();$('bOut').textContent='請手動複製下面這串'}setTimeout(()=>$('bOut').textContent='複製備份碼',4000)};
 $('bIn').onclick=()=>{const o=unpack($('inp').value);if(!o){$('inE').textContent='備份碼不完整或有誤，請整串重新貼上';return}if(mode!=='idle'&&mode!=='dead')return;pend=null;S=o;mode='idle';dexKey='';$('dSet').close();say(nick()+'回來了！',3000);save();ui()};
-$('bHelp').onclick=()=>text('玩法',['搖晃才會長大！在主畫面隨時可以搖，訓練、冒險和對戰也都會累積進化能量。放著不管不會進化。','每天看牠兩三次：餵食、清便便、生病就吃藥。晚上 11 點到早上 8 點睡覺，記得關燈。忙的時候可以從「狀態」送去托兒所。','對戰：攻擊剋必殺，必殺剋防禦，防禦剋攻擊。對手的動作會透露牠要出什麼，但也常有假動作。','選好招式後，等游標到正中間時搖下去，威力最大。每種怪獸的必殺技都有專屬效果，破解對手的防禦時會發動。','冒險：搖晃累積步數，途中會遇到野生怪獸，終點有關主。','怎麼照顧、訓練、冒險，會決定牠進化成什麼。點圖鑑的問號可以看提示。','餓一整天，或生病一整天沒吃藥，牠會離開。下一代的蛋會繼承一點力量。']);
+$('bHelp').onclick=()=>text('玩法',['搖晃才會長大！在主畫面隨時可以搖，訓練、冒險和對戰也都會累積進化能量。越用力能量越多，連搖 20 下還有獎勵。放著不管不會進化。','每天看牠兩三次：餵食、清便便、生病就吃藥。晚上 11 點到早上 8 點睡覺，記得關燈。忙的時候可以從「狀態」送去托兒所。','對戰：攻擊剋必殺，必殺剋防禦，防禦剋攻擊。對手的動作會透露牠要出什麼，但也常有假動作。','選好招式後，等游標到正中間時搖下去，威力最大。每種怪獸的必殺技都有專屬效果，破解對手的防禦時會發動。','冒險：搖晃累積步數，途中會遇到野生怪獸，終點有關主。','怎麼照顧、訓練、冒險，會決定牠進化成什麼。點圖鑑的問號可以看提示。','餓一整天，或生病一整天沒吃藥，牠會離開。下一代的蛋會繼承一點力量。']);
 const reborn=g=>{S={...fresh(),gen:g,seen:S.seen,sound:S.sound,fast:S.fast,clears:S.clears,sens:S.sens,tut:S.tut>=9?9:0};mode='idle';hold=0;idleMsg();save();ui()};
 $('bEgg').onclick=()=>{if(mode==='dead')reborn(S.gen+1)};
 let arm=0;$('bReset').onclick=()=>{if(now()-arm<4000){arm=0;$('bReset').textContent='重養一顆蛋';if(mode==='idle'||mode==='dead'){$('dSet').close();reborn(1)}}else{arm=now();$('bReset').textContent='現在的怪獸會消失，再按一次確定';setTimeout(()=>$('bReset').textContent='重養一顆蛋',4000)}};
@@ -299,25 +318,27 @@ const put=(sp,x,y,f)=>{x=Math.round(x);y=Math.round(y);sp.forEach((r,j)=>{for(le
 const bar=(x,y,w,h)=>{for(let j=y;j<y+h;j++)for(let i=x;i<x+w;i++)dot(i,j)};
 const fill=(sp,x,y)=>sp.forEach((r,j)=>{const a=r.indexOf('#'),b=r.lastIndexOf('#');if(a>=0)bar(x+a,y+j,b-a+1,1)});
 function draw(){try{frame()}finally{requestAnimationFrame(draw)}}
+const hop=t=>{const k=(t-wob)/170;return k>=1?[0,0]:[Math.round(side*punch*2.5*(1-k)),-Math.round(Math.sin(Math.PI*k)*(punch>1?8:5))]};
+function sparks(x,y,t){const k=(t-wob)/200;if(k>=1||combo<3)return;const d=2+k*5;for(const[a,b]of punch>1?[[-1,-1],[1,-1],[-1,.4],[1,.4],[0,-1.5]]:[[-1,-.6],[1,-.6]]){const X=Math.round(x+8+a*(7+d)),Y=Math.round(y+7+b*d);dot(X,Y);if(punch>1){dot(X+1,Y);dot(X,Y+1)}}}
 function frame(){if(mode==='battle')battleStep();const t=now(),e=t-t0,me=SPR[MON[S.id][0]],stp=Math.floor(t/500);B=new Uint8Array(W*H);let inv=false;
  if(mode==='eat'||mode==='cure'){const k=Math.floor(e/300);put(me,24,14+(k%2));if(k<5){const c=Math.max(0,k-1)*2;put((mode==='eat'?ITEM.food:ITEM.pill).map(r=>r.slice(0,8-c)),9,20)}if(e>1500){mode='idle';ui()}}
- else if(mode==='shake'){put(me,16+(sh.n?(sh.n%2?3:-3):0),4+(t-lastHit<90?-2:0));bar(8,25,32,1);bar(8,30,32,1);bar(8,25,1,6);bar(39,25,1,6);bar(9,27,Math.min(30,sh.n),2);bar(0,0,Math.ceil(W*(1-e/SHAKE_MS)),1);if(e>SHAKE_MS)endShake()}
- else if(mode==='walk'){const len=MAPS[S.map][1];put(me,24,11-(t-stepT<110?2:0));bar(0,27,W,1);for(let i=0;i<4;i++){const x=((i*17+S.pos*2)%68)-8;put(S.map===0?ITEM.tree:ITEM.rock,x,S.map===0?22:24)}if(S.map===2)for(let i=0;i<9;i++)dot((i*11+(S.pos>>1))%W,(i*7)%10+4);bar(2,1,44,1);const p=Math.round(43*(1-S.pos/len));bar(2+p,0,2,3);bar(1,0,1,3)}
+ else if(mode==='shake'){{const h=hop(t);put(me,16+h[0],8+h[1]);sparks(16,8,t)}bar(8,25,32,1);bar(8,30,32,1);bar(8,25,1,6);bar(39,25,1,6);bar(9,27,Math.min(30,sh.n),2);bar(0,0,Math.ceil(W*(1-e/SHAKE_MS)),1);if(e>SHAKE_MS)endShake()}
+ else if(mode==='walk'){const len=MAPS[S.map][1];{const h=hop(t);put(me,24,11+Math.round(h[1]*.7));sparks(24,11,t)}bar(0,27,W,1);for(let i=0;i<4;i++){const x=((i*17+S.pos*2)%68)-8;put(S.map===0?ITEM.tree:ITEM.rock,x,S.map===0?22:24)}if(S.map===2)for(let i=0;i<9;i++)dot((i*11+(S.pos>>1))%W,(i*7)%10+4);bar(2,1,44,1);const p=Math.round(43*(1-S.pos/len));bar(2+p,0,2,3);bar(1,0,1,3)}
  else if(mode==='evolve'){const k=e/2600,a=SPR[MON[ev.from][0]],b=SPR[MON[ev.to][0]];if(k<.8)fill(Math.floor(k*k*26)%2?b:a,16,12);else{put(b,16,12);inv=k<.88}if(k>=1)evolved()}
  else if(mode==='battle'&&bt){const f=SPR[MON[bt.foe.id][0]],q=t-bt.t,bl=Math.floor(t/70)%2;
   if(bt.phase==='end')put(bt.win?me:f,16,12-(Math.floor(t/200)%2)*3,!bt.win);
   else{let mx=31,fx=1,hm=false,hf=false;if(bt.phase==='act'){const{mm,fm,a,b}=bt;if(q<700){const k=q/700;if(b){if(mm===0)mx-=k*12;else put(mm===2?ITEM.boom:ITEM.shot,28-k*18,14)}if(a){if(fm===0)fx+=k*12;else put(fm===2?ITEM.boom:ITEM.shot,16+k*16,18)}if(mm===1)put(ITEM.wall,27,10);if(fm===1)put(ITEM.wall,18,10)}else if(q<1200){if(b){put(ITEM.boom,5,12);hf=bl}if(a){put(ITEM.boom,35,12);hm=bl}}}
    else if(bt.phase==='pick'&&stp%2)fx+=1;if(!hf)put(f,fx,8,true);if(!hm)put(me,mx,8);
    bar(1,1,Math.ceil(bt.fo/HP*20),3);bar(1,5,20,1);const w=Math.ceil(bt.me/HP*20);bar(47-w,1,w,3);bar(27,5,20,1);
-   if(bt.phase==='time'){bar(4,30,40,1);bar(21,28,6,2);bar(17,29,14,1);const c=Math.round(4+cursor()*39);bar(c,25,1,7);bar(c-1,25,3,1)}else bar(0,30,W,1)}}
+   if(bt.phase==='time'){bar(4,30,40,1);bar(20,28,9,2);bar(14,29,21,1);const c=Math.round(4+cursor()*39);bar(c,25,1,7);bar(c-1,25,3,1)}else bar(0,30,W,1)}}
  else if(S.care&&mode==='idle'){put(ITEM.house,2,18);put(me,24+[0,2,4,6,4,2][stp%6],14-(stp%2));put(ITEM.heart,4,4+(stp%2))}
  else if(mode==='dead')put(ITEM.starx,16,9+(stp%2));
- else{const s=stage(),sl=asleep();let x=16,y=14;if(!s){const k=t-wob;x+=k<250?(Math.floor(k/60)%2?2:-2):0}else if(!sl&&t-wob<130){x=(S.poop?11:16)+(S.total%2?3:-3);y=11}else if(!sl){const wk=[0,2,4,6,6,4,2,0,-2,-4,-6,-6,-4,-2];x=16+(S.poop>2||S.sick?0:wk[stp%14])+(S.poop?-5:0);y=14-(S.sick?0:stp%2)}else x=S.poop?10:16;
+ else{const s=stage(),sl=asleep();let x=16,y=14;if(!s){const k=t-wob;x+=k<250?(Math.floor(k/60)%2?2:-2):0}else if(!sl&&t-wob<170){const h=hop(t);x=(S.poop?11:16)+h[0];y=14+h[1]}else if(!sl){const wk=[0,2,4,6,6,4,2,0,-2,-4,-6,-6,-4,-2];x=16+(S.poop>2||S.sick?0:wk[stp%14])+(S.poop?-5:0);y=14-(S.sick?0:stp%2)}else x=S.poop?10:16;
   if(mode==='clean'){const k=e/1100*W;for(let i=0;i<S.poop;i++)put(ITEM.poop,40-(i>>1)*9-k,i%2?14:24);for(let j=0;j<H;j++)bar(Math.round(W-k+Math.sin(j/2)*2),j,2,1);put(me,x,y);if(k>=W){S.poop=0;S.tp=0;S.pz=0;mode='idle';save();ui()}}
-  else{for(let i=0;i<S.poop;i++)put(ITEM.poop,40-(i>>1)*9,i%2?14:24);put(me,x,y);if(sl){inv=S.dark;const k=stp%4;for(let i=0;i<Math.min(3,k);i++)put(ITEM.z,x+13+i*5,11-i*4)}else if(S.sick)put(ITEM.sick,3,3);else if(s&&(S.hunger===0||S.poop>=3)&&stp%2){bar(3,3,2,5);bar(3,10,2,2)}else if(s&&S.hunger===4&&!S.poop&&stp%4===0)put(ITEM.heart,3,3)}}
+  else{for(let i=0;i<S.poop;i++)put(ITEM.poop,40-(i>>1)*9,i%2?14:24);put(me,x,y);if(sl){inv=S.dark;const k=stp%4;for(let i=0;i<Math.min(3,k);i++)put(ITEM.z,x+13+i*5,11-i*4)}else if(S.sick)put(ITEM.sick,3,3);else if(s&&(S.hunger===0||S.poop>=3)&&stp%2){bar(3,3,2,5);bar(3,10,2,2)}else if(s&&S.hunger===4&&!S.poop&&stp%4===0)put(ITEM.heart,3,3);if(s&&!sl)sparks(x,y,t)}}
  X.fillStyle=inv?'#1f2a1a':'#a9b88a';X.fillRect(0,0,480,320);const on=inv?'#a9b88a':'#1f2a1a',off=inv?'#263222':'#a1b082';
  for(let i=0;i<W*H;i++){X.fillStyle=B[i]?on:off;X.fillRect(i%W*10,(i/W|0)*10,9,9)}}
-addEventListener('pagehide',()=>{store();push(true)});document.addEventListener('visibilitychange',()=>{if(document.hidden){store();push(true)}else{if(ac&&ac.state!=='running')ac.resume().catch(()=>{});second()}});
+addEventListener('pagehide',()=>{store();push(true)});document.addEventListener('visibilitychange',()=>{if(document.hidden){store();push(true)}else{awake();if(ac&&ac.state!=='running')ac.resume().catch(()=>{});second()}});
 initCloud();
 second();setInterval(second,1000);draw();
 </script></body></html>
